@@ -5,10 +5,11 @@
  * to review and media (D-059); reading stays open to every editor.
  */
 import "server-only";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { articles, issues, type Issue } from "@/db/schema";
+import { OUT_OF_ISSUE_ORDER } from "@/lib/issue-order";
 import { writeAudit } from "@/lib/audit";
 import { canAccessAdminPanel, canAccessEditorPanel, type Actor } from "@/lib/auth/rbac";
 import { forgetCachedPictures, issueCacheTag } from "@/lib/cdn-cache";
@@ -250,9 +251,22 @@ export async function reorderArticles(
       await tx
         .update(articles)
         .set({ orderInIssue: index + 1, updatedAt: new Date() })
-        // Ordering never moves an article from another issue into this one (D-261)
-        .where(and(eq(articles.id, articleId), eq(articles.issueId, issueId)));
+        // Ordering never moves an article from another issue into this one (D-261),
+        // and never gives an archived or withdrawn one a place again (D-391)
+        .where(
+          and(
+            eq(articles.id, articleId),
+            eq(articles.issueId, issueId),
+            notInArray(articles.status, [...OUT_OF_ISSUE_ORDER]),
+          ),
+        );
     }
+    // An archived or withdrawn article leaves the order with the save (D-391);
+    // the article itself, its versions and its history stay where they are
+    await tx
+      .update(articles)
+      .set({ orderInIssue: null, updatedAt: new Date() })
+      .where(and(eq(articles.issueId, issueId), inArray(articles.status, [...OUT_OF_ISSUE_ORDER])));
   });
 
   await writeAudit({
@@ -276,6 +290,13 @@ export async function listIssueArticles(issueId: string) {
       authorId: articles.authorId,
     })
     .from(articles)
-    .where(and(eq(articles.issueId, issueId), isNull(articles.deletedAt)))
+    // The issue's contents: an archived or withdrawn article is not in them (D-391)
+    .where(
+      and(
+        eq(articles.issueId, issueId),
+        isNull(articles.deletedAt),
+        notInArray(articles.status, [...OUT_OF_ISSUE_ORDER]),
+      ),
+    )
     .orderBy(asc(articles.orderInIssue), asc(articles.createdAt));
 }

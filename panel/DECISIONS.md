@@ -15335,3 +15335,28 @@ yayımlanmamış sayının düğmesi "Çok yakında" yazsa da gidilebilen bir ba
 - Bant görseli (Sayı 1 kolajı) değişmedi; yeni sayının bant görseli verilmedi.
 - Oturumsuz ziyaretçinin önbellekli kopyası (D-351) aynı görünümü kullanır ve
   kendi süresinde tazelenir.
+
+## D-391 — Arşivlenmiş ve geri çekilmiş yazı sayının sırasında yer tutmaz
+
+**Neden:** Ürün sahibi: "arşivlenmiş yazıyı sıradan kaldır, içeriğe göre yazıları
+sırala." Sayı 2'nin İçindekiler sırasında 1. sırada "Ölünün Kaslarında Yaşayan
+Şimşek…" yazısının **arşivlenmiş** bir kopyası duruyordu (yayın kuyruğundaki
+kopyası 13. sıradaydı). Sıralama ekranı yazıyı sıradan çıkaramıyordu: liste
+sayının bütün yazılarını gösteriyor, kayıt yalnızca gönderilen kimlikleri
+numaralandırıyordu. Yazı sayıdan da ayrılamaz (`articles.issue_id` NOT NULL, D-261).
+
+**Karar:**
+- `archived` ve `withdrawn` yazılar sayının sırasında yer tutmaz
+  (`OUT_OF_ISSUE_ORDER`, `src/lib/issue-order.ts`). Sayılar ekranındaki İçindekiler
+  listesi onları göstermez; sıralama kaydedilince `order_in_issue` değerleri `NULL`
+  olur ve sıra onlara bir daha numara vermez.
+- Yazının kendisi, sürüm geçmişi (`article_versions`, 5187 saklama) ve denetim
+  kaydı silinmez; yazılar listesinde durumuyla görünmeye devam eder. Yeniden
+  yayına alınırsa sıraya yeniden eklenir.
+- Sorgu `notInArray(articles.status, …)`: aynı kalıp `issue-preview.ts`'te
+  üretimde (postgres.js) çalışıyor (D-078).
+
+**Veri işlemleri (kod değil, panelden):** sıra Sayı 2'nin içindekiler sayfalarına
+(05–06) göre: 08 Galvani … 57 Gothic Horror Oyunları, 30 yazı. Tanıtım yazısı
+dolduruldu.
+
