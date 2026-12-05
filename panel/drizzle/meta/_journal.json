@@ -519,6 +519,13 @@
       "when": 1795019839919,
       "tag": "0074_licence_acceptances",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796487282299,
+      "tag": "0075_manor_game_counts",
+      "breakpoints": true
     }
   ]
 }

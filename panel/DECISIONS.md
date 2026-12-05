@@ -15455,3 +15455,45 @@ butonuna basamıyorum flip animasyonu yüzünden." D-392 yetmemişti; canlıda �
 - Doğrulama: düzeltme canlı sayfaya geçici olarak enjekte edilip denendi; oyun
   381×539 sayfayı tam doldurdu, imleç köşedeyken "Devam" 1/2'den 2/2'ye geçti,
   sayfa çevrilmedi; "Malikâneye gir" ilk odayı açtı.
+
+## D-396 — Malikâne oyununun istatistiği: kişisel veri tutmayan günlük sayaç
+
+Ürün sahibi (2026-12-05): "oyunda hangi sonuçlara kaç kişinin ulaştığını vs
+istatistiğini tutsana."
+
+- `manor_game_counts` (adım türü, oda ya da son kimliği, Türkiye günü, `total`,
+  `firsts`; migration 0075). Türler: `start` (oyuna giriş), `scene` (bir odaya
+  varış), `ending` (bir sona varış), `lore` ("Meraklısına" açılışı). IP, hesap,
+  tarayıcı bilgisi ve izlenen yol tutulmaz; D-344'teki sayaç gibi kişisel veri
+  işlemez.
+- **"Kaç kişi":** kişi tanımadan sayılamaz. Tarayıcı kendi deposunda (`ps-manor`)
+  oyunu daha önce oynayıp oynamadığını ve hangi sonlara ulaştığını tutar. Girişte
+  yalnızca "ilk kez" bilgisini gönderir; seçimde daha önce ulaşılan sonların
+  listesini gönderir, sunucu bunu yalnızca varılan sonun ilk kez mi görüldüğüne
+  bakmak için okur ve saklamaz. `firsts` bu ilk kezlerin sayısıdır; panelde
+  "kişi (tarayıcı)" diye gösterilir. Aynı kişi başka cihazda ya da depoyu silince
+  yeniden sayılır; depo kapalıysa her giriş "ilk kez" sayılır.
+- Sayım sunucuda, oyunun kendi eylemlerinde yapılır (`src/app/oyun/actions.ts`):
+  sahneyi ve sonu sunucu seçtiği için tarayıcı olmayan bir sona "vardım" diyemez.
+  Sayım yanıttan sonra (`runInBackground`) yapılır; tablo yoksa ya da yazılamazsa
+  oyun etkilenmez, yalnızca log düşer.
+- Sayılmayanlar: oyun kapalı önizlemedeyken (sayı yayımlanmadan) oynananlar ve
+  editör/admin oturumlu oyunlar (D-344 gibi). Yazar ve üye sayılır.
+- Artırma tek ifade: `insert … on conflict (kind, key, day) do update`. İlk kez
+  ile tekrar iki sabit ifadedir; aritmetiğe parametre olarak sayı girmez (D-078).
+  Aynı desen `issue_view_days`'te üretimde (postgres.js) çalışıyor; Neon dal
+  kotası dolu olduğu için ayrıca bir dala karşı denenmedi.
+- **Panel:** `/admin/oyun` "Oyun istatistikleri" (Sayı görüntülenmeleri'nin
+  altında). Özet: oynanış, kişi, bir sona ulaşan (oranıyla), "Meraklısına";
+  sonlar tablosu (ulaşılma, kişi, pay; metindeki her son, hiç ulaşılmayanlar 0
+  ile, ilk kapanış satırıyla); odalar tablosu (giriş ve oynanışlara oranı:
+  oyuncuların nerede bıraktığı); gün gün oynanış ve biten oyun.
+- **Bilinen sınır:** eylemler elle tekrarlanarak sayı şişirilebilir; IP'ye göre
+  sınır kişisel veri işlemek olurdu (D-344'teki gerekçe). Sayı tanıtım ve merak
+  içindir.
+- **Hukuk:** aydınlatma metnine (§5) `ps-manor` kaydı ve "Oyun istatistiği"
+  paragrafı eklendi; metin, sonlar listesinin seçimle gönderildiğini ve
+  saklanmadığını söyler. Yeni kişisel veri yok; yeni sürümü bir admin panelden
+  yayımlar.
+- **Canlıya etkisi:** migration 0075 üretime push'tan **önce** uygulanmalı
+  (D-079). Uygulanmazsa oyun çalışır ama sayılmaz, `/admin/oyun` hata verir.

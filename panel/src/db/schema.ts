@@ -1277,6 +1277,27 @@ export const issueViewDays = pgTable(
 );
 
 /**
+ * How the manor game is played (D-396): per day, how often the game was
+ * entered, each room reached, each ending reached and the lore opened. Like
+ * the issue counter (D-344) nothing about the player is stored: `firsts` is
+ * the share that the player's own browser marked as its first time (the mark
+ * stays in the browser), which stands in for "how many people".
+ */
+export const manorGameCounts = pgTable(
+  "manor_game_counts",
+  {
+    kind: text("kind", { enum: ["start", "scene", "ending", "lore"] }).notNull(),
+    /** The room's or the ending's id; empty for a start and the lore. */
+    key: text("key").notNull().default(""),
+    /** The day in Turkey's time. */
+    day: date("day").notNull(),
+    total: integer("total").notNull().default(0),
+    firsts: integer("firsts").notNull().default(0),
+  },
+  (t) => [uniqueIndex("manor_game_counts_kind_key_day_unique").on(t.kind, t.key, t.day)],
+);
+
+/**
  * A clickable area drawn on a page image (D-240).
  *
  * Position is stored as fractions of the picture (0..1), never as pixels: the

@@ -20,6 +20,7 @@ import Link from "next/link";
 import { chooseManorAction, enterManorAction, readManorLoreAction } from "@/app/oyun/actions";
 import type { ManorCover, ManorSceneView } from "@/services/manor-game";
 import { cn } from "@/lib/utils";
+import { readManorProgress, withEnding, writeManorProgress } from "@/lib/manor-game/progress";
 import { ManorEmblem, type ManorMood } from "./manor-emblems";
 import "./manor-game.css";
 
@@ -274,18 +275,25 @@ export function ManorGame({
     [pending],
   );
 
+  // The browser's own memory of earlier plays tells the count a first time
+  // from a repeat (D-396); it is read at the press, never during render
   const enter = () =>
-    go(enterManorAction, (scene) => {
+    go(() => {
+      const progress = readManorProgress();
+      if (!progress.played) writeManorProgress({ ...progress, played: true });
+      return enterManorAction({ firstVisit: !progress.played });
+    }, (scene) => {
       setRoute([]);
       setView({ kind: "play", scene });
     });
 
   const choose = (scene: ManorSceneView, letter: string) =>
     go(
-      () => chooseManorAction({ sceneId: scene.id, letter }),
+      () => chooseManorAction({ sceneId: scene.id, letter, seenEndings: readManorProgress().endings }),
       (next) => {
         setRoute((steps) => [...steps, letter]);
         if (next.kind === "ending") {
+          writeManorProgress(withEnding(readManorProgress(), next.id));
           setReached((ids) => (ids.includes(next.id) ? ids : [...ids, next.id]));
         }
         setView({ kind: "play", scene: next });

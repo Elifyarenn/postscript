@@ -156,18 +156,31 @@ Sitede yalnızca işlevin çalışması için zorunlu iki çerez kullanılır:
 
 Reklam, ölçümleme, analitik veya üçüncü taraf takip çerezi kullanılmaz.
 
-Dergi okuyucusu tarayıcınızın yerel deposunda (localStorage) iki kayıt tutar;
-bunlar çerez değildir ve sunucumuza gönderilmez:
+Dergi okuyucusu ve dergideki oyun tarayıcınızın yerel deposunda (localStorage) üç
+kayıt tutar. Bunlar çerez değildir; `ps-reader` ve `ps-viewed` sunucumuza hiç
+gönderilmez, `ps-manor`'un nasıl kullanıldığı aşağıda "Oyun istatistiği"nde
+anlatılır:
 
 | Kayıt | Amaç | Süre |
 |---|---|---|
 | ps-reader:\<sayı\> | Bir sayıda en son açık olan sayfa, kaldığınız yerden devam edebilmeniz için | Siz silene kadar |
 | ps-viewed:\<sayı\> | O sayıyı bugün açtığınız gün (yalnızca tarih), sayının aynı gün ikinci kez sayılmaması için | Siz silene kadar; ertesi gün üzerine yazılır |
+| ps-manor | Dergideki oyunu daha önce oynayıp oynamadığınız ve hangi sonlara ulaştığınız, oyunun ilk kez mi oynandığının sayılabilmesi için | Siz silene kadar |
 
 **Okunma sayısı:** Yayımlanmış bir sayı okuyucuda açıldığında, sayının sayfasında
 gösterilen görüntülenme sayısı bir artar. Sunucuda yalnızca sayı ve gün başına bir
 toplam tutulur; IP adresiniz, hesabınız, tarayıcı bilginiz veya sizi tanıtan başka
 bir bilgi bu sayaç için kaydedilmez. Bu nedenle sayaç kişisel veri işlemez.
+
+**Oyun istatistiği:** Dergideki oyunda (Malikâne) oyuna girdiğinizde, bir odaya
+geçtiğinizde, bir sona ulaştığınızda ve "Meraklısına" bölümünü açtığınızda, o adımın
+gün başına toplamı bir artar. Oyuna girerken tarayıcınız yalnızca oyunu bu
+tarayıcıda ilk kez açıp açmadığınızı bildirir. Bir seçim yaparken, daha önce ulaştığınız
+sonların listesini (`ps-manor`'dan) seçimle birlikte gönderir; sunucu bu listeyi yalnızca
+ulaştığınız sonun ilk kez mi görüldüğünü anlamak için kullanır ve kaydetmez. Sunucuda
+yalnızca adım ve gün başına toplamlar tutulur. IP adresiniz, hesabınız, tarayıcı
+bilginiz veya hangi yolu izlediğiniz sizinle ilişkilendirilerek kaydedilmez; bu sayaç da
+kişisel veri işlemez.
 
 Ana sayfadaki müzik çaları yalnızca üyelere açılır; üye olmayan ziyaretçiler için hiç yüklenmez, üyeler için de çal düğmesine basmadıkça yüklenmez. Bastığınızda
 çalar Spotify AB tarafından sunulur ve Spotify, kendi alan adı altında kendi

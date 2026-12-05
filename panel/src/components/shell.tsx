@@ -78,6 +78,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: "/admin/cizimler", label: "Çizimler" },
       // How often each issue was opened (D-344, D-383)
       { href: "/admin/views", label: "Sayı görüntülenmeleri" },
+      { href: "/admin/oyun", label: "Oyun istatistikleri" },
       {
         href: "/admin/community",
         label: "Topluluk yönetimi",
