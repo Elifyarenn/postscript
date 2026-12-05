@@ -4,6 +4,9 @@ import { getSiteSettings } from "@/services/site-settings";
 import { SiteJsonLd } from "@/components/site-json-ld";
 import { issueExtrasFor } from "@/lib/issue-extras";
 import { listPublishedIssues } from "@/services/public";
+import { getActiveIssue } from "@/services/active-issue";
+import { pickBannerIssue } from "@/lib/home-issue";
+import { issueHasPages } from "@/services/issue-pages";
 import { listWriterAreasWithQuota } from "@/services/writer-areas";
 import { HomePage, type HomeIssue } from "@/components/homepage";
 import { SiteShell } from "@/components/site-shell";
@@ -23,21 +26,24 @@ const FIRST_ISSUE: HomeIssue = {
  * cached copy every visitor without a session is served (D-351).
  */
 export async function HomeView({ user }: { user: SessionUser | null }) {
-  const [issues, areas, settings] = await Promise.all([
+  const [issues, areas, settings, active] = await Promise.all([
     listPublishedIssues(),
     listWriterAreasWithQuota(),
     getSiteSettings(),
+    getActiveIssue(),
   ]);
 
-  const latest = issues[0];
-  const issue: HomeIssue = latest
+  // The issue being made is announced on the banner while it is not out yet;
+  // once it is published the newest issue takes the banner back (D-390)
+  const banner = pickBannerIssue(issues[0], active, active ? await issueHasPages(active.id) : false);
+  const issue: HomeIssue = banner
     ? {
-        number: latest.number,
-        published: true,
-        title: latest.title,
-        titleLang: issueExtrasFor(latest.number)?.titleLang,
-        theme: latest.theme,
-        href: `/magazine/issues/${latest.number}`,
+        number: banner.issue.number,
+        published: !banner.upcoming,
+        title: banner.issue.title,
+        titleLang: issueExtrasFor(banner.issue.number)?.titleLang,
+        theme: banner.issue.theme,
+        href: `/magazine/issues/${banner.issue.number}`,
       }
     : FIRST_ISSUE;
 

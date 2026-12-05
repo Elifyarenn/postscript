@@ -381,6 +381,12 @@ export const manorGameIsPublic = cache(async (): Promise<boolean> => {
   return manorGameIsOpen(rows.map((row) => ({ ...row, blocks: parseBlocks(row.blocks) })));
 });
 
+/** Whether an issue has any page yet, for the front page banner (D-390). */
+export async function issueHasPages(issueId: string): Promise<boolean> {
+  const rows = await db.select({ id: issuePages.id }).from(issuePages).where(eq(issuePages.issueId, issueId)).limit(1);
+  return rows.length > 0;
+}
+
 /** The panel's view: every page of an issue, whatever its state. */
 export async function listIssuePages(actor: Actor, issueId: string): Promise<IssuePageView[]> {
   const issue = await issueById(issueId);

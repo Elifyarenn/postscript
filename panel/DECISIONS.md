@@ -15308,3 +15308,30 @@ tasarım sayfaları için üretiyor); okur tam boyu indirir.
 **Numaralar:** step 302 / D-388 `neon` worktree'sinde commit'li ama push edilmedi;
 bu adım onunla çakışmasın diye step 303 / D-389 aldı.
 
+## D-390 — Ana sayfa bandı hazırlanan sayıyı duyurur; düğme yayına kadar "Yakında" ve pasif
+
+**Neden:** Ürün sahibi: "girişteki banner'a Gothicism'i yerleştir, butona da
+yakında yap, pasif bırak, yayınlanınca aktif olacak şekilde ayarla." Bant
+şimdiye kadar yalnızca en yeni yayımlanmış sayıyı (Sayı 1) gösteriyordu;
+yayımlanmamış sayının düğmesi "Çok yakında" yazsa da gidilebilen bir bağlantıydı.
+
+**Karar:**
+- Bant, aktif sayıyı (D-330) — en yeni yayımlanmış sayıdan büyük numaralıysa ve
+  **en az bir sayfası varsa** — duyurur: "Sayı 02", sayının panelde yazan başlığı
+  ve teması. Metin `issues` kaydından gelir; ikinci bir kopya yok. Başlık veya
+  tema değişecekse Sayılar ekranından değiştirilir.
+- Yayımlanmamış sayının düğmesi bağlantı değil: "Yakında", `aria-disabled`,
+  soluk ve tıklanmaz. Sayı yayımlanınca aktif sayı bir sonrakine geçer (D-330) ve
+  bant kendiliğinden en yeni yayımlanmış sayıya, "Hemen oku!" bağlantısına döner;
+  elle bir şey yapmak gerekmez.
+- **Sayfa şartı neden:** yayınla birlikte aktif sayı hemen bir sonraki açık sayıya
+  geçer. Sayı 3 önceden açılmışsa, şart olmadan bant Sayı 2 yayımlandığı anda
+  "Sayı 03 · Yakında"ya atlar ve hiç "Hemen oku!" demezdi. Sayfası yüklenmemiş
+  sayı duyurulmaz. Seçim saf fonksiyon (`pickBannerIssue`, `src/lib/home-issue.ts`),
+  birim testli.
+- Tema başlıkla aynıysa (Sayı 2: başlık da tema da "Gotizm") bantta bir kez
+  yazılır. Sayının adı değiştirilmedi: ürün sahibi "Gothicism" istiyorsa Sayılar
+  ekranında başlığı değiştirir; bant, okuyucu ve arşiv aynı alandan okur.
+- Bant görseli (Sayı 1 kolajı) değişmedi; yeni sayının bant görseli verilmedi.
+- Oturumsuz ziyaretçinin önbellekli kopyası (D-351) aynı görünümü kullanır ve
+  kendi süresinde tazelenir.

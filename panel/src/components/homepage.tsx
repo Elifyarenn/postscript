@@ -68,6 +68,11 @@ export function HomePage({
   const releaseText =
     !issue.published && extras?.release ? `${formatReleaseMoment(extras.release.at)}'de yayında` : null;
   const hasExtras = extras !== null && (cards.length > 0 || Boolean(extras.playlist));
+  // Issue 2 is "Gotizm" in both fields; the banner says it once (D-390)
+  const theme =
+    issue.theme && issue.theme.trim().toLocaleLowerCase("tr") !== issue.title.trim().toLocaleLowerCase("tr")
+      ? issue.theme
+      : null;
 
   return (
     <>
@@ -93,16 +98,24 @@ export function HomePage({
           </h2>
           {/* Before launch the front page never said when (D-254); the same words
               as the countdown on the issues page */}
-          {(issue.theme || releaseText) && (
+          {(theme || releaseText) && (
             <p className="hero-theme">
-              {issue.theme}
-              {issue.theme && releaseText && <br />}
+              {theme}
+              {theme && releaseText && <br />}
               {releaseText}
             </p>
           )}
-          <Link href={issue.href} className="site-outline-button">
-            {issue.published ? "Hemen oku!" : "Çok yakında"}
-          </Link>
+          {issue.published ? (
+            <Link href={issue.href} className="site-outline-button">
+              Hemen oku!
+            </Link>
+          ) : (
+            // Nothing to open before the issue is out, so no link that leads
+            // nowhere (D-390); publishing turns it into "Hemen oku!" by itself
+            <span className="site-outline-button is-disabled" aria-disabled="true">
+              Yakında
+            </span>
+          )}
         </div>
 
         <div className="hero-side">
