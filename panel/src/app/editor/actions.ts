@@ -21,6 +21,7 @@ import {
   assignReviewEditor,
 } from "@/services/articles";
 import { createIssue, reorderArticles, setIssueStatus, updateIssue } from "@/services/issues";
+import { queueIssuePublishedMail } from "@/services/issue-published-mail";
 import { attachMediaToArticle, detachMediaFromArticle, updateMediaLicense, uploadMedia } from "@/services/media";
 import {
   createAnnouncement,
@@ -313,6 +314,28 @@ export async function setIssueStatusAction(
 
     revalidatePath("/editor/issues");
     return { success: "Sayı durumu güncellendi." };
+  });
+}
+
+/** Queues the "issue is out" mail to every active member (D-398). */
+export async function queueIssuePublishedMailAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("admin");
+    const meta = await requestMetadata();
+
+    const { queued, recipients } = await queueIssuePublishedMail({ ...user }, text(formData, "issueId"), meta);
+
+    revalidatePath("/admin/mail");
+    return {
+      success:
+        queued === recipients
+          ? `Duyuru e-postası ${queued} kişi için kuyruğa alındı; gönderim arka planda sürüyor (Yönetim → E-posta).`
+          : `${queued} yeni kişi için kuyruğa alındı; ${recipients - queued} kişiye daha önce gönderilmişti.`,
+    };
   });
 }
 

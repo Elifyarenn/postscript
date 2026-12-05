@@ -105,7 +105,7 @@ saklanmaz**.
 | Kayıt ve doğrulama e-postası formlarının otomatik yazılımlarca (bot) kötüye kullanılmasının, sahte hesap açılmasının ve başkalarının adresine istenmeyen e-posta gönderilmesinin önlenmesi | (ç) KVKK m. 12 kapsamındaki güvenlik yükümlülüğü, (f) Meşru menfaat |
 | İçerik moderasyonu, hesap yasaklama, kural ihlallerinin takibi | (f) Meşru menfaat |
 | Yetkili kamu kurum ve kuruluşlarının hukuka uygun taleplerinin karşılanması | (a) Kanunlarda açıkça öngörülmesi, (ç) Hukuki yükümlülük |
-| Panel içi bildirim ve duyuruların iletilmesi | (c) Sözleşmenin ifası |
+| Panel içi bildirim ve duyuruların iletilmesi; yeni bir sayı yayımlandığında üyelere e-postayla haber verilmesi | (c) Sözleşmenin ifası |
 | Yazarsanız, sayı takvimindeki dönemlerin (ör. yazı kabul döneminin başladığı), varsa kabul edilen konunuzun ve konu önerinize verilen kararın (kabul, değişiklik isteği, ret; editörün notuyla birlikte) panel bildirimi ve e-postayla size iletilmesi | (c) Sözleşmenin ifası |
 | E-postaların gönderim kuyruğunda tutulması, iletilemeyenlerin yeniden denenmesi ve gönderim durumunun yöneticilerce izlenmesi | (c) Sözleşmenin ifası, (f) Meşru menfaat |
 | Aydınlatma metninin yeni sürümlerinin duyurulması ve hangi sürümün ne zaman okunduğunun kaydedilmesi | (ç) Veri sorumlusunun hukuki yükümlülüğü — KVKK m. 10 |

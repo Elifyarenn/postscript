@@ -861,3 +861,26 @@ export function issueAreaGranted(input: {
     ],
   });
 }
+
+/** A new issue is out: one mail to every member, sent when an admin asks (D-398). */
+export function issuePublished(input: {
+  displayName: string;
+  number: number;
+  title: string;
+  blurb: string | null;
+  url: string;
+}): Template {
+  const blurb = input.blurb?.trim();
+  return renderMail({
+    kind: "issue_published",
+    subject: `postscript · Sayı ${input.number} yayında: ${input.title}`,
+    heading: `Sayı ${input.number} yayında`,
+    greeting: `Merhaba ${input.displayName},`,
+    blocks: [
+      { type: "paragraph", text: `postscript'in ${input.number}. sayısı "${input.title}" yayımlandı.` },
+      ...(blurb ? [{ type: "paragraph" as const, text: blurb }] : []),
+      { type: "action", lead: "Sayıyı okumak için:", url: input.url, label: "Sayıyı oku" },
+      { type: "paragraph", text: "İyi okumalar." },
+    ],
+  });
+}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { guardAdminWithinEditor } from "@/lib/auth/guard";
 import { listIssueArticles, listIssues } from "@/services/issues";
 import { listMedia } from "@/services/media";
+import { countIssueMailRecipients } from "@/services/issue-published-mail";
 import { activeIssueSource, getActiveIssue } from "@/services/active-issue";
 import { isIssueClosed } from "@/lib/active-issue";
 import { readCsrfToken } from "@/lib/csrf";
@@ -25,6 +26,7 @@ import {
   createIssueAction,
   reorderIssueArticlesAction,
   setActiveIssueAction,
+  queueIssuePublishedMailAction,
   setIssueStatusAction,
   updateIssueAction,
 } from "../actions";
@@ -43,6 +45,8 @@ export default async function EditorIssuesPage() {
   );
 
   const [activeIssue, activeSource] = await Promise.all([getActiveIssue(), activeIssueSource()]);
+  // Only counted when there is a published issue to announce
+  const mailRecipients = issues.some((issue) => issue.status === "published") ? await countIssueMailRecipients(actor) : 0;
   const openIssues = issues.filter((issue) => !isIssueClosed(issue));
 
   const nextNumber = (issues[0]?.number ?? 0) + 1;
@@ -305,6 +309,26 @@ export default async function EditorIssuesPage() {
                     <p className="mt-3 text-xs text-muted">
                       Yayın tarihi: {formatDate(issue.publishedAt)}
                     </p>
+                  )}
+
+                  {/* Offered only once the issue is live, so the link opens (D-398) */}
+                  {issue.status === "published" && (
+                    <div className="mt-5 border-t border-line pt-4">
+                      <h4 className="mb-1 text-sm font-medium">Yayında e-postası</h4>
+                      <p className="mb-3 text-xs text-muted">
+                        &ldquo;Sayı {issue.number} yayında&rdquo; e-postasını e-postası doğrulanmış, yasaklı
+                        olmayan tüm üyelere ({mailRecipients} kişi) kuyruktan gönderir. Tekrar basarsanız
+                        yalnızca henüz almamış olanlara gider.
+                      </p>
+                      <PanelForm
+                        action={queueIssuePublishedMailAction}
+                        csrfToken={csrfToken}
+                        submitLabel="Yayında e-postasını gönder"
+                        submitVariant="secondary"
+                      >
+                        <input type="hidden" name="issueId" value={issue.id} />
+                      </PanelForm>
+                    </div>
                   )}
                 </div>
 

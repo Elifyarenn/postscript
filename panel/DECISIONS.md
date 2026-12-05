@@ -15514,3 +15514,26 @@ sistemde ama şuan silme sadece şuan yazıları yayına alabilecek olalım."
 - `accepted → awaiting_rights → scheduled` zinciri silinmedi; şimdilik kullanılmıyor.
   Kaldırılması ayrı bir adımda yapılacak.
 - Migration yok.
+
+## D-398 — "Sayı yayında" e-postası: admin düğmesiyle tüm aktif üyelere, kuyruktan
+
+Ürün sahibi (2026-12-05): "2. sayı yayında mail template i oluştur mail kuyruğuna
+alalım yayınlayınca mail atıcam tüm aktif kullanıcılara gitsin."
+
+- Şablon `issuePublished` (`emails/templates.ts`, tür `issue_published`): konu
+  "postscript · Sayı N yayında: <başlık>", sayının tanıtım paragrafı (`blurb`) varsa
+  o, ve "Sayıyı oku" bağlantısı (`/magazine/issues/N`).
+- Kendiliğinden gitmez. Sayılar sayfasında, durumu "Yayınlandı" olan sayının altında
+  "Yayında e-postasını gönder" düğmesi çıkar; admin basınca e-postalar mevcut kuyruğa
+  (D-269) yazılır ve arka planda gönderilir. Yayımlanmamış sayı için servis 409 verir;
+  bağlantı açılmayan bir sayfaya gitmesin diye.
+- "Aktif üye": silinmemiş, e-postası doğrulanmış, yasaklı olmayan her hesap (rolden
+  bağımsız; KVKK sürüm duyurusundaki alıcılar artı yasak şartı). Test yazar hesapları
+  (`TEST_WRITER_EMAILS`) çıkarılır.
+- Her sayı ve üye için tek `dedupeKey` (`issue_published:<sayı>:<üye>`): düğmeye
+  ikinci kez basmak kimseye tekrar göndermez, yalnızca arada kaydolanlara gider.
+  Düğme sayfada alıcı sayısını gösterir; sonuç mesajı kaç kişinin kuyruğa alındığını
+  söyler. İşlem `audit_log`'a `issue.published_mail_queued` olarak yazılır.
+- Aydınlatma metninde bildirim amacının satırına "yeni bir sayı yayımlandığında
+  üyelere e-postayla haber verilmesi" eklendi; yeni veri yok.
+- Migration yok.

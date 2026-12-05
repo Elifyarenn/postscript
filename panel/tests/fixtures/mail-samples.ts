@@ -103,3 +103,9 @@ MAIL_SAMPLES.adminReportReminder = [
   { target: "Yorum <b>x</b>", category: "Diğer", deadline: "24 Eki 2026 09:00", overdue: true, url: "https://example.com/admin/community/reports" },
 ];
 ADDED_AFTER_LAYOUT.add("adminReportReminder");
+
+MAIL_SAMPLES.issuePublished = [
+  { displayName: "Ada <b>Okur</b>", number: 2, title: "Gotizm & <Karanlık>", blurb: "Soğuk bir sayı.\nİkinci satır.", url: "https://example.com/magazine/issues/2" },
+  { displayName: "Ada", number: 2, title: "Gotizm", blurb: null, url: "https://example.com/magazine/issues/2" },
+];
+ADDED_AFTER_LAYOUT.add("issuePublished");
