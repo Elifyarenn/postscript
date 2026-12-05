@@ -307,15 +307,17 @@ function GamePage({ cover, preview }: { cover: ManorCover | null; preview: boole
 }
 
 /**
- * The flipbook (page-flip) listens for presses on its own box, below React,
- * and a press at a page's corner starts a turn. The game's "Devam" sits in
- * that corner, so a press on the game page stops before it reaches the book;
- * the reader's own buttons and arrow keys still turn away from the game.
+ * The flipbook (page-flip) listens for presses on its own box and for moves
+ * on the window, below React. A move near a page's corner draws the corner
+ * curling, and a press on that curl (which is not part of the game) turns the
+ * page. The game's "Devam" sits in that corner, so presses and moves on the
+ * game page stop before they reach the book: no curl, no turn (D-392, D-395).
+ * The reader's own buttons and arrow keys still turn away from the game.
  */
 function keepPressesFromBook(node: HTMLDivElement | null) {
   if (!node) return;
   const stop = (event: Event) => event.stopPropagation();
-  const kinds = ["mousedown", "touchstart"] as const;
+  const kinds = ["mousedown", "mousemove", "touchstart", "touchmove"] as const;
   for (const kind of kinds) node.addEventListener(kind, stop, { passive: true });
   return () => {
     for (const kind of kinds) node.removeEventListener(kind, stop);

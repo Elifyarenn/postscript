@@ -6048,14 +6048,18 @@ html:has(.profile-editor[open]) {
 /* The game's page (D-389): an A4 page like the pictures around it, and the
    game is played on it. The game draws its own sheet, so the page adds no
    padding of its own */
+/* In every reader mode, the flipbook's pages included: the game fills the
+   page to its edges, with no paper margin around it (D-395) */
+.ps-site .page-sheet[data-game] {
+  padding: 0;
+  overflow: hidden;
+  background: #0e0507;
+}
 .ps-site .reader-pages .page-sheet[data-game] {
   --game-height: calc(var(--zoom, 1) * min(100cqh, 100cqw / var(--pages, 1) * 1.4142));
   width: calc(var(--game-height) / 1.4142);
   height: var(--game-height);
   aspect-ratio: auto;
-  padding: 0;
-  overflow: hidden;
-  background: #0e0507;
 }
 /* The game counts its own sides in its foot, where the folio would cover "Devam" */
 .ps-site .page-sheet[data-game] .page-folio {

@@ -15435,3 +15435,23 @@ dergi okuyucu sayfalar geç yükleniyor." 2026-12-05'te ölçüldü:
 - Sayı yayımlanınca kamu kovasına kopyalanırken (D-353) var olan kopyalar
   kullanılır; yayından önce her sayfanın kopyası okuyucuda bir kez istenerek
   doldurulur (veri işlemi).
+
+## D-395 — Oyun sayfası flipbook'ta da kenarına kadar dolu; köşe kıvrılması oyunun üstünde çizilmez
+
+Ürün sahibi: "oyunun etrafında boşluklar var, oyunu tüm sayfaya sığdır ve devam
+butonuna basamıyorum flip animasyonu yüzünden." D-392 yetmemişti; canlıda ölçüldü:
+
+- **Boşluk:** D-392'de dolguyu kaldıran kural `.reader-pages` altındaydı; o
+  yalnızca düz okuma kipidir. Flipbook kipinde sayfa `.reader-flip-page` içinde
+  çizildiği için kural tutmuyordu: oyun her yandan 39 px bej kâğıt dolgusuyla
+  (381×539 sayfada 302×460) duruyordu. Dolgu ve zemin artık her kipte
+  `.page-sheet[data-game]` ile sıfır; boyut kuralı düz kipte kalır.
+- **Çevirme:** page-flip pencerede fare hareketini dinler; imleç sayfanın
+  köşesine yaklaşınca köşeyi kıvrılmış çizer. Bu kıvrım oyunun parçası değildir;
+  ona basış kitaba gider ve sayfayı çevirir. "Devam" köşenin hemen yanında
+  durduğu için (dolgu kalkınca daha da yakın) basış kıvrıma denk geliyordu.
+  Oyun sayfası artık `mousemove` ve `touchmove`'u da kitaba ulaşmadan durdurur:
+  imleç oyunun üstündeyken kıvrım çizilmez, basılacak kıvrım olmaz.
+- Doğrulama: düzeltme canlı sayfaya geçici olarak enjekte edilip denendi; oyun
+  381×539 sayfayı tam doldurdu, imleç köşedeyken "Devam" 1/2'den 2/2'ye geçti,
+  sayfa çevrilmedi; "Malikâneye gir" ilk odayı açtı.
