@@ -21,8 +21,9 @@ const PLACEHOLDER_SLOTS = [1, 2, 3];
 /**
  * Every published issue, newest first, as the "magazines" design (D-114,
  * D-148): the cover, the name, the issue's paragraph and its date, three
- * cards across. Covers are a solid block with the issue number: the design
- * leaves them empty too, and no cover is uploaded yet. Issues cannot be liked
+ * cards across. The cover is the issue's first page, the picture the reader
+ * opens on (D-400); an issue without one keeps the solid block with its
+ * number, as the design draws it. Issues cannot be liked
  * yet, so the heart is drawn without a count (D-116).
  */
 export async function IssuesView({ user }: { user: SessionUser | null }) {
@@ -122,8 +123,24 @@ export async function IssuesView({ user }: { user: SessionUser | null }) {
           <ul className="issue-grid">
             {issues.map((issue, index) => (
               <li key={issue.number} className="issue-card">
-                <Link href={`/magazine/issues/${issue.number}`} className="issue-cover" aria-hidden tabIndex={-1}>
-                  <span>{formatIssueNumber(issue.number)}</span>
+                <Link
+                  href={`/magazine/issues/${issue.number}`}
+                  className={issue.coverPageMediaId ? "issue-cover has-image" : "issue-cover"}
+                  aria-hidden
+                  tabIndex={-1}
+                >
+                  {issue.coverPageId && issue.coverPageMediaId ? (
+                    // The page route serves only a published issue's pictures and
+                    // caches them (D-352); the 720 copy is enough for a card (D-393)
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`/api/issue-pages/${issue.coverPageId}/media/${issue.coverPageMediaId}?w=720`}
+                      alt=""
+                      loading={index === 0 ? "eager" : "lazy"}
+                    />
+                  ) : (
+                    <span>{formatIssueNumber(issue.number)}</span>
+                  )}
                 </Link>
                 <div className="issue-text">
                   {index === 0 && <p className="issue-new">Yeni!</p>}

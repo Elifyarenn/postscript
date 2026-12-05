@@ -15567,3 +15567,24 @@ satırları, iki yoldan varılan sonlarda yola göre giriş, değiştirilmiş "M
 **Doğrulama:** `manor-game.test.ts` yeni metne göre: sekiz oda, beş son, A–P sırası, 11 yol
 aynı; ortak sonlar iki yoldan aynı metin; kapanış satırı yok; kural bölümü boş. E2E metin
 beklentileri güncellendi. Migration yok.
+
+## D-400 — Sayılar sayfasında kartın kapağı sayının ilk sayfası
+
+**Bağlam:** Ürün sahibi: "sayılar sayfasında sayıların kapaklarını koy, 1 2 yerine."
+`/magazine/issues` kartlarında kapak kutusu, D-114/D-148'den beri içinde sayı numarası olan
+düz bir bloktu; o zaman yüklenmiş kapak yoktu. Artık her yayımlanmış sayının tasarım
+sayfaları var ve 1. sayfa kapaktır (okuyucu sayıyı onunla açar).
+
+**Karar:**
+- `listPublishedIssues` sayının `position = 1` sayfasının kimliğini ve görselini de döndürür
+  (sol birleştirme; sürücüye duyarlı SQL yok).
+- Kart, görseli sayfa görseli yolundan (`/api/issue-pages/:id/media/:mediaId?w=720`) gösterir.
+  Bu yol yalnızca yayımlanmış sayının görselini verir ve CDN'de önbelleğe alınır (D-352);
+  kart için 720 genişliğindeki kopya yeterli (D-393). Kutu 5:7 oranını korur, görsel
+  `object-fit: cover` ile doldurur.
+- 1. sayfası ya da sayfasında görseli olmayan sayı eskisi gibi numaralı bloğu gösterir.
+- `issues.cover_media_id` (editörün seçebildiği kapak) kullanılmadı: kütüphane görseli
+  sayfa yolundan geçmez, ayrıca okuyucunun gördüğü kapak 1. sayfadır; iki kaynak olmasın.
+
+**Doğrulama:** `issue-blurb.test.ts`: ilk sayfası görselli sayı kapak bilgisini alır, yalnızca
+2. sayfası olan sayı almaz. Migration yok.

@@ -12,7 +12,7 @@ import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or } from "drizzle
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { articles, issues, media, rightsGrants, users } from "@/db/schema";
+import { articles, issuePages, issues, media, rightsGrants, users } from "@/db/schema";
 import { gone, notFound } from "@/lib/errors";
 import { renderMarkdown } from "@/lib/markdown";
 import { containsPattern } from "@/lib/search";
@@ -126,9 +126,13 @@ export async function listPublishedIssues() {
       blurb: issues.blurb,
       publishedAt: issues.publishedAt,
       coverKey: media.storageKey,
+      // The issue's first page is its cover as the reader shows it (D-400)
+      coverPageId: issuePages.id,
+      coverPageMediaId: issuePages.imageMediaId,
     })
     .from(issues)
     .leftJoin(media, eq(issues.coverMediaId, media.id))
+    .leftJoin(issuePages, and(eq(issuePages.issueId, issues.id), eq(issuePages.position, 1)))
     // The working issue is never public, whatever its status says (D-240)
     .where(and(eq(issues.status, "published"), eq(issues.adminOnly, false), isNull(issues.deletedAt)))
     .orderBy(desc(issues.number));

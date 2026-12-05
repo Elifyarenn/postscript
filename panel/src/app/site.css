@@ -2454,6 +2454,23 @@ html[data-playlist-open] .ps-site .topbar-note {
   background: var(--site-wine);
 }
 
+/* A real cover fills the card's cover box; the box keeps its 5:7 shape (D-400) */
+.ps-site .issue-cover.has-image {
+  overflow: hidden;
+  background: var(--site-paper);
+}
+
+.ps-site .issue-cover.has-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s;
+}
+
+.ps-site .issue-cover.has-image:hover img {
+  transform: scale(1.03);
+}
+
 .ps-site .issue-text {
   display: flex;
   flex-direction: column;
