@@ -6057,9 +6057,9 @@ html:has(.profile-editor[open]) {
   overflow: hidden;
   background: #0e0507;
 }
+/* The game counts its own sides in its foot, where the folio would cover "Devam" */
 .ps-site .page-sheet[data-game] .page-folio {
-  z-index: 2;
-  color: #bcab9d;
+  display: none;
 }
 
 @container (max-width: 640px) {

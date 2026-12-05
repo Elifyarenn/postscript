@@ -15360,3 +15360,24 @@ numaralandırıyordu. Yazı sayıdan da ayrılamaz (`articles.issue_id` NOT NULL
 (05–06) göre: 08 Galvani … 57 Gothic Horror Oyunları, 30 yazı. Tanıtım yazısı
 dolduruldu.
 
+
+## D-392 — Oyun sayfasında "Devam" sayfayı çevirmez; oyun sayfayı kenarına kadar doldurur
+
+Ürün sahibi canlıda denedi: "flip animasyonu geliyor devama basayım derken ve
+kenarlarda boşluk olmasın."
+
+- **Çevirme:** page-flip basışları kendi kutusundan (`mousedown`, `touchstart`)
+  React'in altında dinler; sayfanın köşesine basış bir çevirme başlatır. Oyunun
+  "Devam" düğmesi tam o köşede. Oyun sayfasının sarmalayıcısı (`.manor-embed`)
+  bu iki olayı kitaba ulaşmadan durdurur. React'in `stopPropagation`'ı yetmez:
+  React kökte dinler, kitap ondan önce duyar. Oyun sayfası artık sürükleyerek
+  ya da köşeden çevrilmez; okur okuyucunun düğmeleri ve ok tuşlarıyla geçer
+  (testlerde basılan seçenekler sayfanın ortasında olduğu için orada bu sorun
+  yoktu).
+- **Kenarlar:** okuyucunun sayfası zaten A4 yapraktır. Oyunun kendi tam ekran
+  görünümünde çizdiği çerçeve (kenarlık, 5 px dışa taşan çizgi, gölge) ve A4'e
+  oturtma sayfada kaldırıldı; oyunun yaprağı sayfayı kenarına kadar doldurur.
+  Telefonda sayfa A4 değil, ekran boyu olduğundan orada da boşluk kalmaz.
+- Oyun sayfasında sayfa numarası (folio) gösterilmez: "Devam"ın üstüne
+  biniyordu; oyun kendi yüzlerini kendi alt satırında sayar.
+- `/oyun` görünümü değişmedi.

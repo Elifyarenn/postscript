@@ -88,6 +88,16 @@ html:has(.manor) body {
 .manor-embed .manor-atmosphere {
   position: absolute;
 }
+/* The reader's page is already the A4 sheet: the game's sheet fills it to the
+   edges, without the frame it draws around itself on its own page */
+.manor-embed .manor-sheet {
+  --page-w: 100cqw;
+  width: 100cqw;
+  height: 100cqh;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+}
 
 .manor :focus-visible,
 .manor-embed :focus-visible {

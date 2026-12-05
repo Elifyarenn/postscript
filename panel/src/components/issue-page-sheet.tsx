@@ -300,10 +300,26 @@ function GamePage({ cover, preview }: { cover: ManorCover | null; preview: boole
     return preview ? <p className="page-block page-block-empty">[Oyun — okuyucuda bu sayfada malikâne oyunu oynanır]</p> : null;
   }
   return (
-    <div className="manor-embed">
+    <div className="manor-embed" ref={keepPressesFromBook}>
       <ManorGame cover={cover} />
     </div>
   );
+}
+
+/**
+ * The flipbook (page-flip) listens for presses on its own box, below React,
+ * and a press at a page's corner starts a turn. The game's "Devam" sits in
+ * that corner, so a press on the game page stops before it reaches the book;
+ * the reader's own buttons and arrow keys still turn away from the game.
+ */
+function keepPressesFromBook(node: HTMLDivElement | null) {
+  if (!node) return;
+  const stop = (event: Event) => event.stopPropagation();
+  const kinds = ["mousedown", "touchstart"] as const;
+  for (const kind of kinds) node.addEventListener(kind, stop, { passive: true });
+  return () => {
+    for (const kind of kinds) node.removeEventListener(kind, stop);
+  };
 }
 
 function blockKindLabel(kind: string): string {
