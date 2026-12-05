@@ -15381,3 +15381,25 @@ kenarlarda boşluk olmasın."
 - Oyun sayfasında sayfa numarası (folio) gösterilmez: "Devam"ın üstüne
   biniyordu; oyun kendi yüzlerini kendi alt satırında sayar.
 - `/oyun` görünümü değişmedi.
+
+## D-393 — Editörün sayfa listesi önizlemede sayfanın aslını değil 720 px kopyasını yükler
+
+Ürün sahibi Chrome'un siteye takıldığını, sık sık "flush socket pools" yapmak
+zorunda kaldığını söyledi. Sayı 2'nin Sayfalar ekranı her açılışta tarayıcıyı
+donduruyordu.
+
+- Listede her satırın görseli 112 px genişlikte çiziliyor, ama `src` sayfanın
+  aslıydı (2480×3508; Sayı 2'nin arka kapağı 10334×14617, ~151 megapiksel).
+  Tarayıcı her görseli tam boyunda açar: aslı ~35 MB, arka kapak ~600 MB bellek.
+  60 sayfa birlikte sekmeyi kilitledi.
+- Kilitli bir sekme kendisine gelen yanıtları okumaz. Siteye giden tüm istekler
+  tek HTTP/2 bağlantısını paylaşır; okunmayan veri bağlantının ortak akış
+  penceresini doldurunca diğer sekmelerin istekleri de bekler. Soket havuzunu
+  temizlemek bu bağlantıyı kapattığı için işe yarıyor. Bu, gözlenen belirtiye
+  uyan en olası açıklama; tarayıcının ağ kaydıyla doğrulanmadı.
+- Önizleme artık okuyucunun telefon kopyasını (`?w=720`, D-313) kullanır; kopya
+  hiç üretilmemişse sunucu aslını verir. Arka kapak panelden 2480×3508 ile
+  değiştirildi (veri işlemi).
+- Yayımlanmamış sayının görselleri `private, no-store` kalır (D-343): kapalı
+  sayının her pikseli kapalı. Bu yüzden önizlemede her açılış görselleri yeniden
+  indirir; bu değiştirilmedi.

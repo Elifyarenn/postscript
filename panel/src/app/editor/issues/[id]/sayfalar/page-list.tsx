@@ -26,6 +26,7 @@ import {
   reorderIssuePagesAction,
   updatePageMetaAction,
 } from "./actions";
+import { variantUrl } from "@/lib/issue-page-variants";
 
 export type ListedPage = {
   id: string;
@@ -289,7 +290,7 @@ export function IssuePageList({
                 <div className="w-28 shrink-0">
                   {page.imageUrl ? (
                     <img
-                      src={page.imageUrl}
+                      src={thumbnailUrl(page.imageUrl, page.imageWidth)}
                       alt=""
                       className="w-full border border-line object-contain"
                       loading="lazy"
@@ -373,4 +374,14 @@ export function IssuePageList({
       </ul>
     </div>
   );
+}
+
+/**
+ * A row's picture is drawn 112 px wide, but the original is a full A4 scan
+ * (2480 px and more). Sixty originals decoded at once froze the editor's
+ * browser (D-393); the reader's 720 px copy is plenty, and the server falls
+ * back to the original when a copy was never made.
+ */
+function thumbnailUrl(url: string, width: number | null): string {
+  return width && width > 720 ? variantUrl(url, 720) : url;
 }
