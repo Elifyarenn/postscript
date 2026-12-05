@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
+import { z } from "zod";
 import Link from "next/link";
 import { guardManorGame } from "@/lib/auth/guard";
 import { bodyFont, capsFont, italicFont } from "@/lib/fonts";
 import { NO_INDEX } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import { manorCover } from "@/services/manor-game";
+import { manorGameIsPublic } from "@/services/issue-pages";
 import { ManorGame } from "@/components/manor-game";
 import { Wordmark } from "@/components/site-ui";
 
-// A closed preview (D-263): out of search, out of the sitemap and not linked
-// from anywhere. noindex only keeps it out of results; the guard is the lock.
+// Out of search and out of the sitemap: a closed preview until a published
+// issue carries the game's page (D-263, D-389), and after that a page of the
+// issue rather than a destination of its own. The guard is the lock.
 export const metadata: Metadata = {
   title: "Lanetli Malikâneden Çıkabilecek Misin?",
   robots: NO_INDEX,
@@ -20,8 +23,23 @@ export const metadata: Metadata = {
  * scrolls (D-266). The wordmark, the faces and the burgundy are the
  * magazine's, so it still reads as PostScript.
  */
-export default async function ManorGamePage() {
-  await guardManorGame();
+/** The issue the reader came from, as the game page's link names it (D-389). */
+const issueParam = z.coerce.number().int().min(1).max(9999);
+
+export default async function ManorGamePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ sayi?: string | string[] }>;
+}) {
+  const open = await manorGameIsPublic();
+  if (!open) await guardManorGame();
+
+  const { sayi } = await searchParams;
+  const from = issueParam.safeParse(Array.isArray(sayi) ? sayi[0] : sayi);
+  // Only a number goes into the address, so the link cannot be pointed elsewhere
+  const returnTo = from.success
+    ? { href: `/magazine/issues/${from.data}/oku`, label: "Dergiye dön" }
+    : undefined;
 
   return (
     <div className={cn("manor", bodyFont.variable, capsFont.variable, italicFont.variable)}>
@@ -32,11 +50,17 @@ export default async function ManorGamePage() {
         <Link href="/" className="manor-brand" aria-label="PostScript Dergi ana sayfa">
           <Wordmark />
         </Link>
-        <p className="manor-badge">Kapalı önizleme</p>
+        {returnTo ? (
+          <Link href={returnTo.href} className="manor-badge">
+            ‹ {returnTo.label}
+          </Link>
+        ) : (
+          !open && <p className="manor-badge">Kapalı önizleme</p>
+        )}
       </header>
 
       <main id="manor-main" tabIndex={-1} className="manor-main">
-        <ManorGame cover={manorCover()} />
+        <ManorGame cover={manorCover()} returnTo={returnTo} />
       </main>
 
       <footer className="manor-foot">

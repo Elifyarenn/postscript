@@ -42,6 +42,7 @@ import {
 import { testQuizId } from "@/lib/issue-block-rules";
 import type { ReaderHotspot } from "@/lib/issue-hotspots";
 import type { ReaderQuiz } from "@/lib/issue-quiz";
+import type { ManorCover } from "@/services/manor-game";
 import { pageSrcSet } from "@/lib/issue-page-variants";
 import { TURKEY_TIME_ZONE } from "@/lib/utils";
 import { pagesToPreload, spreadStartFor, type ReaderPage } from "@/lib/issue-reader";
@@ -114,6 +115,7 @@ export function MagazineReader({
   theme,
   pages,
   quizzes,
+  manorCover = null,
   preview,
   adminOnly,
   startPageId,
@@ -124,6 +126,8 @@ export function MagazineReader({
   theme: string | null;
   pages: ReaderPage[];
   quizzes: ReaderQuiz[];
+  /** The game's opening, for the page that lays the game out (D-389). */
+  manorCover?: ManorCover | null;
   preview: boolean;
   /** The working issue only the admins may open; said plainly, not hidden. */
   adminOnly: boolean;
@@ -602,7 +606,7 @@ export function MagazineReader({
                   <figure className="page-image" aria-hidden />
                 )
               ) : (
-                <IssuePageSheet page={page} preview={preview} quizzes={quizzes} />
+                <IssuePageSheet page={page} preview={preview} quizzes={quizzes} manorCover={manorCover} />
               )
             }
           />
@@ -623,7 +627,7 @@ export function MagazineReader({
               ) : (
                 // Laid out from a template before D-240 and never given a
                 // picture: still shown, so nothing already typed is lost
-                <IssuePageSheet key={page.id} page={page} preview={preview} quizzes={quizzes} />
+                <IssuePageSheet key={page.id} page={page} preview={preview} quizzes={quizzes} manorCover={manorCover} />
               ),
             )}
           </div>

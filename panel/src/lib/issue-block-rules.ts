@@ -29,7 +29,15 @@ export function blockIsReady(block: PageBlock): boolean {
       return block.question !== "" && block.options.length >= 2 && block.answer !== null;
     case "test":
       return block.quizId !== null;
+    case "game":
+      return true;
   }
+}
+
+/** Whether a page is the game's page (D-389): then it shows the game and nothing else. */
+export function pageGame(blocks: PageBlock[]): "manor" | null {
+  for (const block of blocks) if (block.kind === "game") return block.game;
+  return null;
 }
 
 /** The quiz a page lays out, when it is a test page (D-309). */

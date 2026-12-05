@@ -19,6 +19,7 @@ export const BLOCK_KINDS = [
   { id: "playlist", label: "Çalma listesi", hint: "Sayının kendi listesini bu sayfaya koyar." },
   { id: "quiz", label: "Soru", hint: "Tek soruluk quiz; şıklar ve doğru yanıt." },
   { id: "test", label: "Test", hint: "Sayının testlerinden biri, bütün sorularıyla sayfanın üzerinde." },
+  { id: "game", label: "Oyun", hint: "Malikâne oyunu, bütünüyle sayfanın üzerinde oynanır." },
 ] as const;
 
 export type BlockKind = (typeof BLOCK_KINDS)[number]["id"];
@@ -62,6 +63,12 @@ export const blockSchema = z.discriminatedUnion("kind", [
    * and its answer key stay in `issue_quizzes`; the page only points at it.
    */
   z.strictObject({ kind: z.literal("test"), quizId: z.uuid().nullable().default(null) }),
+  /**
+   * The issue's game laid out as one of its pages (D-389). The game itself
+   * stays in code (`data/malikane-oyunu.txt`, D-263); the page only says which
+   * one, so a second game later is a new value rather than a new block.
+   */
+  z.strictObject({ kind: z.literal("game"), game: z.enum(["manor"]).default("manor") }),
 ]);
 
 export type PageBlock = z.infer<typeof blockSchema>;
@@ -79,7 +86,7 @@ export function parseBlocks(value: unknown): PageBlock[] {
 
 // The reader's helpers live in a module without zod, so the published reader
 // does not ship the whole validation library to the browser (D-313)
-export { blockIsReady, testQuizId } from "./issue-block-rules";
+export { blockIsReady, pageGame, testQuizId } from "./issue-block-rules";
 
 export function blockLabel(kind: string): string {
   return BLOCK_KINDS.find((entry) => entry.id === kind)?.label ?? kind;

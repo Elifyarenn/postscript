@@ -3,13 +3,15 @@
 /**
  * The manor game's steps (D-263). They change nothing, but they are the only
  * way the story reaches the browser, so each one checks the same door as the
- * page: calling an action directly without the preview right gets a refusal,
- * not a scene.
+ * page: while the game is a closed preview, calling an action directly
+ * without the preview right gets a refusal, not a scene. Once a published
+ * issue carries the game's page it is open to every reader (D-389).
  */
 import { z } from "zod";
 import { requireManorGamePreview } from "@/lib/auth/session";
 import { isAppError } from "@/lib/errors";
 import { manorChoose, manorLore, manorStart, type ManorSceneView } from "@/services/manor-game";
+import { manorGameIsPublic } from "@/services/issue-pages";
 
 export type ManorResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -20,7 +22,7 @@ const choiceInput = z.strictObject({
 
 async function run<T>(body: () => T): Promise<ManorResult<T>> {
   try {
-    await requireManorGamePreview();
+    if (!(await manorGameIsPublic())) await requireManorGamePreview();
     return { ok: true, value: body() };
   } catch (error) {
     if (isAppError(error)) return { ok: false, error: error.message };

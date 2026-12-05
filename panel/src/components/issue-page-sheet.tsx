@@ -15,12 +15,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Play, ZoomIn } from "lucide-react";
-import { blockIsReady, testQuizId } from "@/lib/issue-block-rules";
+import { blockIsReady, pageGame, testQuizId } from "@/lib/issue-block-rules";
 import type { PageBlock } from "@/lib/issue-blocks";
 import { FIELD_PLACEHOLDERS, templateAsks, templateOf, type PageField } from "@/lib/issue-templates";
 import type { ReaderQuiz } from "@/lib/issue-quiz";
 import type { ReaderPage } from "@/lib/issue-reader";
 import { IssueQuizPage } from "./issue-quiz-page";
+import { ManorGame } from "./manor-game";
+import type { ManorCover } from "@/services/manor-game";
 
 /** A gap the editor still has to fill; shown only while laying the issue out. */
 function Gap({ field }: { field: PageField }) {
@@ -269,6 +271,9 @@ function Blocks({
             );
           case "test":
             return <TestBlock key={position} quiz={quizzes.find((entry) => entry.id === block.quizId)} preview={preview} />;
+          case "game":
+            // Drawn by the page as a whole, before the blocks are reached
+            return null;
         }
       })}
     </div>
@@ -284,6 +289,23 @@ function TestBlock({ quiz, preview, section = null }: { quiz: ReaderQuiz | undef
   return preview ? <p className="page-block page-block-empty">[Test — okuyucuda burada sayfanın testi görünür]</p> : null;
 }
 
+/**
+ * The game's page (D-389): the manor game played on the page itself, as a
+ * test page is answered on the page (D-309). The game keeps its own night,
+ * wine and rooms; the reader's page is its sheet, and the reader's own
+ * buttons turn away from it. A reload or a turn away starts it over.
+ */
+function GamePage({ cover, preview }: { cover: ManorCover | null; preview: boolean }) {
+  if (!cover) {
+    return preview ? <p className="page-block page-block-empty">[Oyun — okuyucuda bu sayfada malikâne oyunu oynanır]</p> : null;
+  }
+  return (
+    <div className="manor-embed">
+      <ManorGame cover={cover} />
+    </div>
+  );
+}
+
 function blockKindLabel(kind: string): string {
   const labels: Record<string, string> = {
     zoom: "Büyüyen görsel",
@@ -295,6 +317,7 @@ function blockKindLabel(kind: string): string {
     playlist: "Çalma listesi",
     quiz: "Soru",
     test: "Test",
+    game: "Oyun",
   };
   return labels[kind] ?? kind;
 }
@@ -341,15 +364,20 @@ export function IssuePageSheet({
   page,
   preview,
   quizzes = [],
+  manorCover = null,
 }: {
   page: ReaderPage;
   preview: boolean;
   /** The issue's quizzes as the reader may see them, for a test page (D-309). */
   quizzes?: ReaderQuiz[];
+  /** The game's opening, for the page that lays the game out (D-389). */
+  manorCover?: ManorCover | null;
 }) {
   const template = templateOf(page.template);
   // A test page is the quiz and nothing else: no heading, body or gaps around it
   const testId = testQuizId(page.blocks);
+  // A game page is the door to the game and nothing else (D-389)
+  const game = pageGame(page.blocks);
   const asks = (field: PageField) => templateAsks(page.template, field);
   // A linked article lends the page its words when the page has none of its own
   const bodyHtml = page.bodyHtml ?? page.article?.bodyHtml ?? null;
@@ -376,6 +404,7 @@ export function IssuePageSheet({
   ) : null;
 
   const inner = () => {
+    if (game) return <GamePage cover={manorCover} preview={preview} />;
     if (testId) {
       return (
         <TestBlock
@@ -559,6 +588,7 @@ export function IssuePageSheet({
       data-template={page.template}
       data-bleed={template.bleed ? "" : undefined}
       data-test={testId ? "" : undefined}
+      data-game={game ? "" : undefined}
       aria-label={`Sayfa ${page.position}`}
     >
       {inner()}

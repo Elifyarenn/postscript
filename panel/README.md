@@ -432,6 +432,11 @@ tek bir dergi sayfası olarak açılır (uzun metin sayfa çevrilerek okunur): y
 `src/lib/auth/rbac.ts`'teki `MANOR_GAME_PREVIEW_EMAILS` listesindeki doğrulanmış
 hesaplar açar (`canPreviewManorGame`). Oturumsuz ziyaretçi girişe, diğer
 hesaplar 403'e düşer; oyunun server action'ları aynı kontrolü tekrar yapar.
+Oyun bir sayının sayfası olarak da konabilir (D-389): sayfalar ekranında bir
+"Etkileşimli" şablon sayfasına **Oyun** bloğu eklenir; okuyucuda oyun o sayfanın
+üzerinde oynanır, test sayfası gibi (D-309). `/oyun` ayrı görünüm olarak durur. Böyle bir sayfası olan sayı herkese açık hâle gelince (`mayReadIssue(null)`,
+yani yayımlanınca) oyun da oturumsuz herkese açılır; sayı yayından kalkınca
+yeniden kapalı önizlemeye döner.
 Metin `doc/malikane oyunu.txt`'tedir; `data/malikane-oyunu.txt` onun birebir
 kopyasıdır ve bir birim testi ikisinin ayrışmasını yakalar.
 

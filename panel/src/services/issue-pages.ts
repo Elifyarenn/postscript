@@ -32,6 +32,10 @@ import { buildStorageKey, getStorage } from "@/lib/storage";
 import { variantName, type PageVariantWidth } from "@/lib/issue-page-variants";
 import { forgetCachedPictures, pageCacheTag } from "@/lib/cdn-cache";
 import { mayReadIssue } from "@/lib/issue-access";
+import { manorGameIsOpen } from "@/lib/manor-game/access";
+import { manorCover, type ManorCover } from "./manor-game";
+import { pageGame } from "@/lib/issue-block-rules";
+import { cache } from "react";
 import { afterIssuePicturesChanged, publicPictureResolver } from "./public-issue-media";
 import type { RequestMeta } from "./auth";
 
@@ -103,6 +107,8 @@ export type IssueReader = {
   /** The address of any other picture a page shows (zoom and gallery blocks), same rule as the page's own. */
   pictureUrl: (pageId: string, mediaId: string) => string;
   quizzes: ReaderQuiz[];
+  /** The game's opening, when one of the pages is the game (D-389). */
+  manorCover: ManorCover | null;
   /** True when the reader is looking at something not yet published. */
   preview: boolean;
 };
@@ -354,9 +360,26 @@ export async function readIssuePages(actor: Actor | null, number: number): Promi
           questions: parseQuestions(row.questions),
         }),
       ),
+    // Only an issue that lays the game out sends its opening to the browser
+    manorCover: readable.some((page) => pageGame(page.blocks) === "manor") ? manorCover() : null,
     preview,
   };
 }
+
+/**
+ * Whether a published issue carries the game's page (D-389). Only published
+ * issues are read, and the blocks are checked here rather than with a JSON
+ * operator in SQL: the same query then behaves alike on PGlite and postgres.js
+ * (D-078). Memoised per request, because the page and its actions both ask.
+ */
+export const manorGameIsPublic = cache(async (): Promise<boolean> => {
+  const rows = await db
+    .select({ status: issues.status, adminOnly: issues.adminOnly, blocks: issuePages.blocks })
+    .from(issuePages)
+    .innerJoin(issues, eq(issues.id, issuePages.issueId))
+    .where(and(eq(issues.status, "published"), isNull(issues.deletedAt)));
+  return manorGameIsOpen(rows.map((row) => ({ ...row, blocks: parseBlocks(row.blocks) })));
+});
 
 /** The panel's view: every page of an issue, whatever its state. */
 export async function listIssuePages(actor: Actor, issueId: string): Promise<IssuePageView[]> {

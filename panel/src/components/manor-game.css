@@ -13,7 +13,10 @@ html:has(.manor) body {
   background-color: #0e0507;
 }
 
-.manor {
+/* The palette, for the game's own page and for the game laid out on a page of
+   the issue (D-389), where the reader's page is the frame */
+.manor,
+.manor-embed {
   --m-night: #0e0507;
   --m-deep: #1b080d;
   --m-wine: #6d1e2e;
@@ -24,7 +27,9 @@ html:has(.manor) body {
   --m-rule: rgb(222 210 199 / 0.2);
   --m-rule-strong: rgb(222 210 199 / 0.42);
   --m-inset: clamp(0.5rem, 1.6vw, 1.1rem);
+}
 
+.manor {
   position: relative;
   display: flex;
   height: 100vh;
@@ -66,7 +71,26 @@ html:has(.manor) body {
   top: 1rem;
 }
 
-.manor :focus-visible {
+/* On a page of the issue: the page's box, nothing fixed to the window, and
+   the room's light kept inside the page (D-389) */
+.manor-embed {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--m-night);
+  color: var(--m-paper);
+  font-family: var(--font-body), Georgia, serif;
+  text-align: left;
+}
+.manor-embed .manor-atmosphere {
+  position: absolute;
+}
+
+.manor :focus-visible,
+.manor-embed :focus-visible {
   outline: 2px solid var(--m-paper);
   outline-offset: 3px;
 }
@@ -74,6 +98,15 @@ html:has(.manor) body {
 /* ════════════════ Header and footer ════════════════ */
 
 .manor-bar,
+a.manor-badge {
+  text-decoration: none;
+}
+a.manor-badge:hover,
+a.manor-badge:focus-visible {
+  border-color: var(--m-paper-dim);
+  color: var(--m-paper);
+}
+
 .manor-foot {
   position: relative;
   z-index: 2;
@@ -451,10 +484,12 @@ html:has(.manor) body {
   overflow-wrap: break-word;
   text-wrap: balance;
 }
-.manor h1:focus {
+.manor h1:focus,
+.manor-embed h1:focus {
   outline: none;
 }
-.manor h1:focus-visible {
+.manor h1:focus-visible,
+.manor-embed h1:focus-visible {
   outline: 2px solid currentColor;
 }
 

@@ -121,6 +121,7 @@ export async function ReaderView({
       theme={reader.issue.theme}
       pages={pages}
       quizzes={reader.quizzes}
+      manorCover={reader.manorCover}
       preview={reader.preview}
       adminOnly={reader.issue.adminOnly}
       startPageId={startPageId}

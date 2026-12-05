@@ -54,6 +54,8 @@ function emptyBlock(kind: string): PageBlock {
       return { kind: "media", url: "", media: "audio", title: "" };
     case "playlist":
       return { kind: "playlist" };
+    case "game":
+      return { kind: "game", game: "manor" };
     default:
       return { kind: "quiz", question: "", options: [], answer: null, explanation: "" };
   }
@@ -462,6 +464,13 @@ export function IssuePageEditor({
                   {block.kind === "test" && (
                     <p className="text-xs text-muted">
                       Sayının testlerinden birini bütün sorularıyla bu sayfada gösterir. Metni “Testler” ekranında.
+                    </p>
+                  )}
+
+                  {block.kind === "game" && (
+                    <p className="text-xs text-muted">
+                      Malikâne oyunu bu sayfanın üzerinde oynanır; okur sayfadan ayrılmaz. Sayı yayımlanınca
+                      oyun herkese açılır.
                     </p>
                   )}
 

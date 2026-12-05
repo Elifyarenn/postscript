@@ -15255,3 +15255,56 @@ gönderilmesi). Yeni veri kalemi var → yönetici yeni KVKK sürümünü yayım
 Rehberler (yazar, çizer, yönetim) yeni akışa göre güncellendi.
 
 **Migration:** 0074 — üretime push'tan ÖNCE uygulanmalı (gönderim yolu tabloyu okur).
+
+## D-389 — Malikâne oyunu Sayı 2'nin sayfası: Oyun bloğu, sayı yayımlanınca herkese açık
+
+**Neden:** Ürün sahibi Sayı 2'nin 60 sayfasını yükletti ve "58'den sonraya da oyun
+sayfasını koy" dedi. 57. sayfa ("Karanlığın İçinde Kaybolmak: Gothic Horror
+Oyunları") bir yazı; "oyun sayfası" Semra Nur İlhan'ın Sayı 2 eseri olan
+malikâne oyunu (D-359). Oyun bugüne kadar okuyucuya konamıyordu: yalnızca
+`/oyun`'da kapalı önizlemeydi (D-263, D-266).
+
+**Karar:**
+- Yeni blok türü `game` (`{ kind: "game", game: "manor" }`), `issue_pages.blocks`
+  JSON'unda — şema değişikliği ve migration yok. Sayfalar ekranında "Etkileşimli"
+  şablonlu bir sayfaya "Oyun" bloğu eklenir, sayfa 58 ile 59 arasına taşınır.
+- Oyun **sayfanın üzerinde oynanır**, test sayfası gibi (D-309): okur sayfadan
+  ayrılmaz, odalar, seçimler, sonlar ve "Meraklısına" eki okuyucunun A4 sayfasının
+  içinde çevrilir. Ürün sahibi: "sayı için yapılan testler, oyunlar hepsi sayfaya
+  yerleşik olmalı." İlk taslakta sayfa yalnızca bir giriş kapısıydı ve oyun ayrı
+  tam ekran sayfada açılıyordu; ürün sahibi bunu istemedi.
+- Oyunun görünüşü (gece zemini, bordo, oda çizimleri, yağmur, kâğıt renkli ek)
+  D-266'daki gibi kalır; yalnızca kendi tam ekran çerçevesi (logo şeridi, alt
+  bilgi, pencereye sabit çift çizgi) sayfada yoktur, çerçeve okuyucunun sayfasıdır.
+  `.manor-embed` aynı renk değişkenlerini taşır; pencereye sabit atmosfer katmanı
+  sayfanın içine alınır. Oyun ölçüsünü kendi kutusundan aldığı için (`fitRoom`,
+  ResizeObserver) sayfa boyuna oturur. Sayfa çevirme (flipbook) tıklamaları
+  düğmelere iletir (`clickEventForward`), testlerde olduğu gibi.
+- Oyunun açılış metni (`manorCover`) yalnızca oyun sayfası olan bir sayının
+  okuyucu verisine eklenir; sahneler yine seçildikçe server action ile gelir.
+- `/oyun` ayrı görünüm olarak durur (aynı kilit, `?sayi=N` ile "Dergiye dön").
+- **Açılış kuralı:** herkese açık okunabilen (`mayReadIssue(null, issue)`, yani
+  yayımlanmış ve `adminOnly` olmayan) bir sayıda Oyun bloğu varsa sayfa da server
+  action'lar da oturum istemez. Yoksa eski kilit (`canPreviewManorGame`) aynen
+  geçerli. Sayı yayından kalkarsa oyun kendiliğinden yeniden kapanır. Kontrol
+  `manorGameIsOpen` (saf, `src/lib/manor-game/access.ts`) + `manorGameIsPublic`
+  (servis, istek başına bir kez). Blokları SQL JSON operatörüyle değil JS'te süzer:
+  PGlite ile postgres.js'te aynı davranır (D-078).
+- Oyun bir şey yazmaz, kişisel veri toplamaz ve trafik kaydı yaratmaz; KVKK
+  metni değişmedi. Oyuncu kimliği tutulmaz, yeniden yükleme baştan başlatır.
+
+**Hukuk:** Oyun Semra Nur İlhan'ın eseri; ruhsatı D-359'daki kod eseri formuyla
+alınır. Bu adım ruhsatı kontrol etmiyor (yazıların aksine oyun için kodda yayın
+kapısı yok). Sayı 2 yayımlanmadan önce yönetici Semra'nın oyun ruhsatının
+imzalı/onaylı olduğunu `/admin/agreements`'ta görmeli; yoksa sayfa kaldırılmalı.
+
+**Görseller:** Sayı 2'nin 60 sayfası `sayilar/ikinci sayi/YAYIN`'daki PNG'lerden
+(çoğu 4 MB sınırının üstünde, 15–20 MB) tam boyutta (2480×3508) WebP'ye çevrildi
+(59'u kalite 90, 38. sayfa 85; hepsi < 4 MB) ve panelin yükleyicisiyle sırayla
+yüklendi. Çevrilmiş kopyalar `sayilar/ikinci sayi/YAYIN-web/`'de (git'e eklenmez).
+Yüklenen sayfaların 720/1280 px kopyaları yok (D-313 yalnızca koddan gelen
+tasarım sayfaları için üretiyor); okur tam boyu indirir.
+
+**Numaralar:** step 302 / D-388 `neon` worktree'sinde commit'li ama push edilmedi;
+bu adım onunla çakışmasın diye step 303 / D-389 aldı.
+
