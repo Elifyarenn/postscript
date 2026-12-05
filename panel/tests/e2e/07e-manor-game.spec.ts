@@ -22,7 +22,7 @@ import {
 
 test.describe.configure({ mode: "serial" });
 
-const GAME_TEXT = /Büyük meşe kapı|Fırtınadan kaçarken|MERAKLISINA/;
+const GAME_TEXT = /Büyük ve eski meşe kapı|Fırtınadan kaçarken|MERAKLISINA/;
 
 /**
  * Presses a button on the game page. A long room continues on the page's next
@@ -81,8 +81,8 @@ test("lets an admin play through, one room at a time, and refuses the same steps
 
   // Out of search, and the cover gives nothing of the story away
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-  await expect(page.getByRole("heading", { level: 1, name: "LANETLİ MALİKÂNEDEN ÇIKABİLECEK MİSİN?" })).toBeVisible();
-  expect(await page.content()).not.toMatch(/Büyük meşe kapı|PORTRELER KORİDORU|BİTMEYEN VALS|MERAKLISINA/);
+  await expect(page.getByRole("heading", { level: 1, name: "Lanetli Malikaneden Çıkabilecek Misin?" })).toBeVisible();
+  expect(await page.content()).not.toMatch(/Büyük ve eski meşe kapı|PORTRELER KORİDORU|BİTMEYEN VALS|MERAKLISINA/);
 
   // Entering asks the server for the first room; keep that request to replay it later
   const actionRequest = page.waitForRequest((request) => request.method() === "POST" && !!request.headers()["next-action"]);
@@ -95,7 +95,7 @@ test("lets an admin play through, one room at a time, and refuses the same steps
   // The keyboard plays too: focus lands on the room's title, Tab reaches the doors
   await expect(page.getByRole("heading", { level: 1, name: "GİRİŞ KAPISI" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: /Portrelerin arasındaki koridora ilerle/ })).toBeFocused();
+  await expect(page.getByRole("button", { name: /Portrelerin asılı olduğu koridora ilerle/ })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "PORTRELER KORİDORU" })).toBeVisible();
   expect(await page.content()).not.toMatch(/Son basamağa çıktığında/);
@@ -105,7 +105,7 @@ test("lets an admin play through, one room at a time, and refuses the same steps
   await press(page, /Piyanoya koş ve melodiyi durdur/);
 
   await expect(page.getByRole("heading", { level: 1, name: "BİTMEYEN VALS" })).toBeVisible();
-  await expect(page.getByText("Malikâne yalnızca yeni bir müzisyen buldu.")).toBeVisible();
+  await expect(page.getByText(/^Valsi durdurmayı bir şekilde başardın/)).toBeVisible();
   await expect(page.getByText("İzlediğin yol: A · C · H")).toBeVisible();
   await expect(page.getByText("Ulaştığın sonlar: 1/5")).toBeVisible();
   // There is no way back to the previous room
@@ -115,13 +115,13 @@ test("lets an admin play through, one room at a time, and refuses the same steps
   // The history comes only after an ending
   await press(page, "PostScript Malikânesi'nin hikâyesini oku");
   await expect(page.getByRole("heading", { level: 1, name: "POSTSCRIPT MALİKÂNESİ'NİN HİKÂYESİ" })).toBeVisible();
-  await expect(page.getByText("“Hikâye henüz bitmedi.”")).toBeVisible();
+  await expect(page.getByText(/^Postscript Malikanesi ise kayalıkların tepesinde/)).toBeVisible();
   await press(page, "Sona dön");
   await expect(page.getByRole("heading", { level: 1, name: "BİTMEYEN VALS" })).toBeVisible();
 
   // Starting again forgets the route, keeps the tally
   await press(page, "Tekrar malikâneye gir");
-  await expect(page.getByRole("heading", { level: 1, name: "LANETLİ MALİKÂNEDEN ÇIKABİLECEK MİSİN?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Lanetli Malikaneden Çıkabilecek Misin?" })).toBeVisible();
   await expect(page.getByText("Ulaştığın sonlar: 1/5")).toBeVisible();
   await press(page, "Tekrar malikâneye gir");
   await press(page, /Merdivenlerden ikinci kata çık/);

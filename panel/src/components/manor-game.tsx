@@ -339,12 +339,15 @@ export function ManorGame({
         <p className="manor-lede">
           <Inline text={cover.lede} />
         </p>
-        <div className="manor-rules">
-          <h2>Nasıl oynanır?</h2>
-          {cover.howToPlay.map((text, at) => (
-            <Paragraph key={at} text={text} />
-          ))}
-        </div>
+        {/* The author's original text has no rules section (D-399) */}
+        {cover.howToPlay.length > 0 && (
+          <div className="manor-rules">
+            <h2>Nasıl oynanır?</h2>
+            {cover.howToPlay.map((text, at) => (
+              <Paragraph key={at} text={text} />
+            ))}
+          </div>
+        )}
         <div className="manor-actions">
           <button type="button" className="manor-button manor-button-primary" onClick={enter} disabled={pending}>
             {reached.length > 0 ? "Tekrar malikâneye gir" : "Malikâneye gir"}

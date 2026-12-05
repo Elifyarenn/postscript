@@ -15537,3 +15537,33 @@ alalım yayınlayınca mail atıcam tüm aktif kullanıcılara gitsin."
 - Aydınlatma metninde bildirim amacının satırına "yeni bir sayı yayımlandığında
   üyelere e-postayla haber verilmesi" eklendi; yeni veri yok.
 - Migration yok.
+
+## D-399 — Malikâne oyunu yazarın orijinal metnine döndü
+
+**Bağlam:** Ürün sahibi, yazarın Word dosyasıyla (`SAYI 2 Lanetli Malikaneden Çıkabilecek
+Misin.docx`) sitedeki `data/malikane-oyunu.txt`'yi karşılaştırttı ve "orijinal metne geri
+çevir" dedi. Step 179'dan (D-263) beri sitedeki metin aynı dallarla ama yeniden yazılmış ve
+yaklaşık iki buçuk kat uzatılmış hâldeydi (yeni ayrıntılar, son başlıkları ve kapanış
+satırları, iki yoldan varılan sonlarda yola göre giriş, değiştirilmiş "Meraklısına").
+
+**Karar:**
+- Sahne metinleri, seçenek metinleri, beş sonun metni ve "Meraklısına" Word dosyasından
+  harfi harfine alındı (yazım dahil: "Malikane", "geçite"). Basılı sürümün yön işaretleri
+  ("(B'yi seçenler)", "Sonuç 1", "Son 3") alınmadı; oyunda yönü site kendisi verir.
+- Oyunun çalışması için gereken iskelet korunur: sahne başlıkları (`GİRİŞ KAPISI`,
+  `İKİNCİ KAT`, `YERALTI GEÇİDİ` …), son başlıkları ve A–P harfleri değişmedi. Bunlardan
+  türeyen kimlikler `manor_game_counts` istatistiğinde (D-396), tarayıcıdaki ulaşılan sonlar
+  listesinde ve oda görsellerinde kullanılıyor; değişirse geçmiş sayaçlar ve okurun
+  ilerlemesi kopardı. Orijinaldeki harfler (İkinci Kat'ta C/D, Kiler'de "İ", harfsiz
+  seçenekler) parser'ın tek harf ve okuma sırası kuralına uymadığı için site harfleri kaldı.
+- Orijinalde "Nasıl oynanır" bölümü, sonlarda kapanış satırı ve yola göre giriş yok: kapakta
+  kural kutusu artık metin boşsa çizilmez; sonların "### SON" bloğu boş; iki yoldan varılan
+  sonlarda iki yol aynı metni görür (Şafaktan Önce'nin orijinal metni kiler kapısını anlatır,
+  geçitten gelen okura da o gösterilir).
+- `doc/malikane oyunu.txt` ve `data/malikane-oyunu.txt` yine bayt bayt aynı.
+- Ruhsat formunun metin özeti dosyadan hesaplandığı için (D-359) değişti; form yeniden
+  çizilmeli (D-340).
+
+**Doğrulama:** `manor-game.test.ts` yeni metne göre: sekiz oda, beş son, A–P sırası, 11 yol
+aynı; ortak sonlar iki yoldan aynı metin; kapanış satırı yok; kural bölümü boş. E2E metin
+beklentileri güncellendi. Migration yok.

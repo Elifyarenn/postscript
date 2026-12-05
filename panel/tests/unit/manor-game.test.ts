@@ -24,7 +24,7 @@ describe("manor game text", () => {
 
   it("has the eight rooms, the five endings and the lore", () => {
     const story = manorStory();
-    expect(story.title).toBe("LANETLİ MALİKÂNEDEN ÇIKABİLECEK MİSİN?");
+    expect(story.title).toBe("Lanetli Malikaneden Çıkabilecek Misin?");
     expect(story.startId).toBe("giris-kapisi");
     expect(Object.keys(story.scenes)).toEqual([
       "giris-kapisi",
@@ -39,9 +39,10 @@ describe("manor game text", () => {
     expect(Object.keys(story.endings).sort()).toEqual(
       ["bitmeyen-vals", "gunlugun-yeni-yazari", "malikanenin-yeni-sahibi", "safaktan-once", "tastan-misafir"].sort(),
     );
-    expect(story.lore.title).toBe("POSTSCRIPT MALİKÂNESİ'NİN HİKÂYESİ");
-    expect(story.lore.paragraphs.at(-1)).toBe("**“Hikâye henüz bitmedi.”**");
-    expect(story.howToPlay).toContain("Geri dönmek yok.");
+    expect(story.lore.title).toBe("Postscript Malikanesinin hikayesi");
+    expect(story.lore.paragraphs.at(-1)).toMatch(/^Postscript Malikanesi ise kayalıkların tepesinde/);
+    // The author's original has no rules section (D-399)
+    expect(story.howToPlay).toEqual([]);
   });
 
   it("letters the choices A to P, once each, in reading order", () => {
@@ -80,37 +81,26 @@ describe("manor game text", () => {
     expect(new Set(routes.map((route) => route.at(-1))).size).toBe(5);
   });
 
-  it("opens a shared ending with the intro of the route taken, and only that one", () => {
+  it("gives a shared ending the same text from both routes", () => {
+    // The author's original has one text per ending, without route intros (D-399)
     const viaDoor = manorChoose("kiler-ve-arka-cikis", "J");
     const viaTunnel = manorChoose("yeralti-gecidi", "O");
     expect(viaDoor.id).toBe("safaktan-once");
-    expect(viaDoor.paragraphs[0]).toBe("Paslı kilide omzunla yükleniyorsun.");
-    expect(viaDoor.paragraphs.join("\n")).not.toContain("Tünel daralıyor");
-    expect(viaTunnel.paragraphs[0]).toMatch(/^Tünel daralıyor/);
-    expect(viaTunnel.paragraphs.join("\n")).not.toContain("Paslı kilide");
+    expect(viaTunnel.paragraphs).toEqual(viaDoor.paragraphs);
+    expect(viaDoor.paragraphs[0]).toMatch(/^Kemerli kapının kilidini kırıp/);
 
     const viaDance = manorChoose("balo-salonu", "G");
     const viaTorches = manorChoose("yeralti-gecidi", "P");
-    expect(viaDance.paragraphs[0]).toMatch(/^Parmakların soğuk/);
-    expect(viaDance.paragraphs.join("\n")).not.toContain("Meşalelerin peşinden");
-    expect(viaTorches.paragraphs[0]).toMatch(/^Meşalelerin peşinden/);
-    expect(viaTorches.paragraphs.join("\n")).not.toContain("Parmakların soğuk");
-
-    // The print edition's signposts are not shown once the route is known
-    for (const view of [viaDoor, viaTunnel, viaDance, viaTorches]) {
-      expect(view.paragraphs.join("\n")).not.toMatch(/geldiysen|ettiysen|zorladıysan|tuttuysan|birleşiyor/);
-      // Both routes continue with the same text
-      expect(view.paragraphs.at(-1)).toBe(
-        view.id === "safaktan-once" ? "Kayboluyor." : "Gülümsüyorsun.",
-      );
-    }
+    expect(viaTorches.paragraphs).toEqual(viaDance.paragraphs);
+    expect(viaDance.paragraphs[0]).toMatch(/^Kaçmak yerine malikânenin çağrısına/);
   });
 
-  it("closes each ending with its SON lines", () => {
+  it("ends without closing lines, as the original does", () => {
     const ending = manorChoose("balo-salonu", "H");
     expect(ending.kind).toBe("ending");
     expect(ending.choices).toEqual([]);
-    expect(ending.verdict).toEqual(["Müziği susturdun.", "Malikâne yalnızca yeni bir müzisyen buldu."]);
+    expect(ending.paragraphs[0]).toMatch(/^Valsi durdurmayı bir şekilde başardın/);
+    expect(ending.verdict).toEqual([]);
   });
 });
 
@@ -118,8 +108,8 @@ describe("manor game service", () => {
   it("never tells the browser where a choice leads", () => {
     const start = manorStart();
     expect(start.choices).toEqual([
-      { letter: "A", label: "Portrelerin arasındaki koridora ilerle." },
-      { letter: "B", label: "Merdivenlerden ikinci kata çık." },
+      { letter: "A", label: "Portrelerin asılı olduğu koridora ilerle" },
+      { letter: "B", label: "Merdivenlerden ikinci kata çık" },
     ]);
     expect(JSON.stringify(start)).not.toMatch(/PORTRELER KORİDORU|İKİNCİ KAT|portreler-koridoru/);
   });
@@ -127,7 +117,7 @@ describe("manor game service", () => {
   it("gives the cover no scene text, ending or lore", () => {
     const cover = manorCover();
     expect(cover.endingCount).toBe(5);
-    expect(JSON.stringify(cover)).not.toMatch(/Büyük meşe kapı|SON|MERAKLISINA|Tuanna/);
+    expect(JSON.stringify(cover)).not.toMatch(/Büyük ve eski meşe kapı|SON|MERAKLISINA|Tuanna/);
   });
 
   it("refuses a choice the room does not offer", () => {
