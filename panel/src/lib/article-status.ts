@@ -19,7 +19,9 @@ const TRANSITIONS: Record<ArticleStatus, readonly ArticleStatus[]> = {
   // `in_review` from here is the main editor asking the category editor for a
   // revision (D-331); `revision_requested` still asks the author
   pending_admin_approval: ["ready_for_publishing", "revision_requested", "in_review", "draft"],
-  ready_for_publishing: ["accepted", "revision_requested", "draft"],
+  // The admin may also schedule or publish straight from the queue (D-397);
+  // `accepted` → `awaiting_rights` stays for now, unused, until it is removed
+  ready_for_publishing: ["accepted", "scheduled", "published", "revision_requested", "draft"],
   revision_requested: ["in_review", "draft"],
   accepted: ["awaiting_rights", "draft"],
   awaiting_rights: ["scheduled", "revision_requested"],

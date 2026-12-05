@@ -15497,3 +15497,20 @@ istatistiğini tutsana."
   yayımlar.
 - **Canlıya etkisi:** migration 0075 üretime push'tan **önce** uygulanmalı
   (D-079). Uygulanmazsa oyun çalışır ama sayılmaz, `/admin/oyun` hata verir.
+
+## D-397 — Admin yazıyı yayın kuyruğundan doğrudan yayına alır
+
+Ürün sahibi (2026-12-05): "yayına hazır olduktan sonraki adımları istemiyorum
+sistemde ama şuan silme sadece şuan yazıları yayına alabilecek olalım."
+
+- Geçiş tablosuna (`src/lib/article-status.ts`) `ready_for_publishing → scheduled`
+  ve `ready_for_publishing → published` eklendi. Yazının durum panelinde admin
+  "Yayın kuyruğu"ndaki bir yazı için "Yayına Al" (zamanlama) ve "Hemen Yayınla"
+  düğmelerini görür.
+- Yetki değişmedi: `scheduled`/`published` hedefini yalnızca admin isteyebilir
+  (`canPerformTransition`). Yayın geçişinin kontrolleri ve yan etkileri (yayın
+  tarihi, bildirimler, sayfaların yenilenmesi) hedef duruma bağlı olduğu için
+  yeni kenarda da aynen çalışır.
+- `accepted → awaiting_rights → scheduled` zinciri silinmedi; şimdilik kullanılmıyor.
+  Kaldırılması ayrı bir adımda yapılacak.
+- Migration yok.

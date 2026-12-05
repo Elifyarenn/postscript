@@ -24,7 +24,8 @@ describe("allowed edges", () => {
     expect(allowedTargets("in_review")).toEqual(["pending_admin_approval", "revision_requested", "draft"]);
     // `in_review` from here is the revision request to the category editor (D-331)
     expect(allowedTargets("pending_admin_approval")).toEqual(["ready_for_publishing", "revision_requested", "in_review", "draft"]);
-    expect(allowedTargets("ready_for_publishing")).toEqual(["accepted", "revision_requested", "draft"]);
+    // The admin may schedule or publish straight from the queue (D-397)
+    expect(allowedTargets("ready_for_publishing")).toEqual(["accepted", "scheduled", "published", "revision_requested", "draft"]);
     expect(allowedTargets("revision_requested")).toEqual(["in_review", "draft"]);
     expect(allowedTargets("accepted")).toEqual(["awaiting_rights", "draft"]);
     expect(allowedTargets("awaiting_rights")).toEqual(["scheduled", "revision_requested"]);
@@ -40,6 +41,12 @@ describe("allowed edges", () => {
     for (const target of targets) {
       expect(checkTransition("withdrawn", target, clean).ok).toBe(false);
     }
+  });
+
+  it("publishes or schedules straight from the queue, behind the same publish guards (D-397)", () => {
+    expect(checkTransition("ready_for_publishing", "published", clean).ok).toBe(true);
+    expect(checkTransition("ready_for_publishing", "scheduled", clean).ok).toBe(true);
+    expect(checkTransition("ready_for_publishing", "published", { ...clean, allMediaLicensed: false }).ok).toBe(false);
   });
 
   it("refuses a transition that is not in the graph", () => {

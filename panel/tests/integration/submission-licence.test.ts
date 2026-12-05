@@ -220,6 +220,42 @@ describe("the licence declared by submitting", () => {
     });
     expect(scheduled.status).toBe("scheduled");
   });
+
+  it("lets the admin publish or schedule straight from the queue (D-397)", async () => {
+    const { adminActor, writerActor } = await scenario();
+    const now = await draftOf(writerActor, "Hemen");
+    const later = await draftOf(writerActor, "Sonra");
+    for (const draft of [now, later]) {
+      await transitionArticle(writerActor, draft.id, "in_review", noMeta, await acceptedLicence(writerActor, draft.id));
+      await transitionArticle(adminActor, draft.id, "pending_admin_approval", noMeta, {});
+      await transitionArticle(adminActor, draft.id, "ready_for_publishing", noMeta, {});
+    }
+
+    const published = await transitionArticle(adminActor, now.id, "published", noMeta, {});
+    expect(published.status).toBe("published");
+    expect(published.publishedAt).not.toBeNull();
+
+    const at = new Date(Date.now() + 86_400_000);
+    const scheduled = await transitionArticle(adminActor, later.id, "scheduled", noMeta, { scheduledAt: at });
+    expect(scheduled.status).toBe("scheduled");
+    expect(scheduled.scheduledAt?.getTime()).toBe(at.getTime());
+  });
+
+  it("still keeps the queue's direct publish to the admin (D-397)", async () => {
+    const { writerActor } = await scenario();
+    const draft = await draftOf(writerActor, "Yetki");
+    await transitionArticle(writerActor, draft.id, "in_review", noMeta, await acceptedLicence(writerActor, draft.id));
+    const editor = actorOf(await createUser({ role: "editor" }));
+    await db.update(users).set({ isMainEditor: true }).where(eq(users.id, editor.id));
+    await transitionArticle(editor, draft.id, "pending_admin_approval", noMeta, {});
+    await transitionArticle(editor, draft.id, "ready_for_publishing", noMeta, {});
+
+    const refused = await transitionArticle(editor, draft.id, "published", noMeta, {}).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(isAppError(refused) && refused.status).toBe(403);
+  });
 });
 
 describe("a new contract version", () => {
