@@ -15403,3 +15403,35 @@ donduruyordu.
 - Yayımlanmamış sayının görselleri `private, no-store` kalır (D-343): kapalı
   sayının her pikseli kapalı. Bu yüzden önizlemede her açılış görselleri yeniden
   indirir; bu değiştirilmedi.
+
+## D-394 — Panelden yüklenen sayfanın da küçük kopyaları olur; yavaşlığın ölçümü
+
+Ürün sahibi: "direkt site çok yavaş, yönetim paneli özellikle takılıyor ve
+dergi okuyucu sayfalar geç yükleniyor." 2026-12-05'te ölçüldü:
+
+- **Sunucu hızlı.** `/admin` aynı sekmeden art arda 185 ms; önbelleksiz kamu
+  sayfaları 0,3–0,6 sn; yeni bağlantıyla 40 istekte hiç takılma yok. Neon
+  0,25–2 CU, Frankfurt, Vercel fra1 ile aynı bölge.
+- **Takılma ürün sahibinin ağında.** Bir gezinmede `/admin`'in ilk baytı
+  62,5 sn sonra geldi, 9,7 KB HTML 16 sn sürdü. Aynı anda başka bir siteden
+  (ayrı bağlantı bölümü) siteye istek 0,5 sn'de döndü. Chrome'un siteye açık
+  tuttuğu tek HTTP/2 bağlantısı yanıtsız kalıyor ve ~60 sn sonra yenisi
+  açılıyor; "flush socket pools" bu bağlantıyı kapattığı için işe yarıyor.
+  Ağ GSB yurt WiFi'ı (10.74.x), ölçülen indirme ~1 MB/sn. Kod bunu çözemez;
+  ürün sahibine başka ağda (telefon paylaşımı) deneme önerildi.
+- **Sitenin kendi payı (düzeltildi):** küçük kopyalar (720/1280, D-313) yalnızca
+  tasarım içe aktarmasında üretiliyordu. Panelden yüklenen Sayı 2'nin hiçbir
+  sayfasının kopyası yoktu; telefon `?w=1280` isteyince aslını alıyordu
+  (ör. 1,1 MB, bu ağda 8 sn). Artık yükleme ve görsel değiştirme kopyaları da
+  saklar (`storePageVariants`, sharp, kalite 82, ayrı dosya
+  `src/lib/page-variant-maker.ts`). Kopyası olmayan eski bir sayfanın kopyası
+  ilk istendiği anda üretilip saklanır; böylece Sayı 2 betik çalıştırmadan
+  tamamlanır.
+- Kopya yalnızca sayfanın kendi görseline, aslından dar olduğunda ve anahtar
+  `.webp` olduğunda yapılır (PNG/JPG aslını vermeye devam eder, rota zaten
+  böyle). Yapılamayan kopya loglanır, okur aslını görür.
+- sharp modül başında değil kopya yapılırken yüklenir: yerel parçası sunucuda
+  yüklenemese okuyucu yalnızca kopyayı kaybeder, sayfaları değil.
+- Sayı yayımlanınca kamu kovasına kopyalanırken (D-353) var olan kopyalar
+  kullanılır; yayından önce her sayfanın kopyası okuyucuda bir kez istenerek
+  doldurulur (veri işlemi).

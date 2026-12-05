@@ -30,6 +30,7 @@ import { PAGE_TEMPLATE_IDS, templateOf } from "@/lib/issue-templates";
 import { detectFileType } from "./media";
 import { buildStorageKey, getStorage } from "@/lib/storage";
 import { variantName, type PageVariantWidth } from "@/lib/issue-page-variants";
+import { storePageVariants } from "@/lib/page-variant-maker";
 import { forgetCachedPictures, pageCacheTag } from "@/lib/cdn-cache";
 import { mayReadIssue } from "@/lib/issue-access";
 import { manorGameIsOpen } from "@/lib/manor-game/access";
@@ -446,12 +447,18 @@ export async function readPageMedia(
     if (copy) return { mime: "image/webp", body: copy, isPublic, issueId: found.issue.id };
   }
 
-  return {
-    mime: row.mime,
-    body: await getStorage().get({ bucket: "media", key: row.storageKey }),
-    isPublic,
-    issueId: found.issue.id,
-  };
+  const original = await getStorage().get({ bucket: "media", key: row.storageKey });
+
+  // A page uploaded before the panel made copies (D-394) gets its copy the
+  // first time one is asked for, and keeps it; only the page's own picture
+  // has copies, and only when it is wider than the copy
+  if (copyKey && width && mediaId === found.page.imageMediaId) {
+    const made = await storePageVariants(row.storageKey, original, found.page.imageWidth, [width]);
+    const copy = made.get(width);
+    if (copy) return { mime: "image/webp", body: copy, isPublic, issueId: found.issue.id };
+  }
+
+  return { mime: row.mime, body: original, isPublic, issueId: found.issue.id };
 }
 
 async function pageUsesMedia(page: typeof issuePages.$inferSelect, mediaId: string): Promise<boolean> {
@@ -883,6 +890,7 @@ export async function addPageImage(
     body: input.buffer,
     mime: detected.mime,
   });
+  await storePageVariants(storageKey, input.buffer, size?.width ?? null);
 
   const [row] = await db
     .insert(media)
@@ -951,6 +959,7 @@ export async function replacePageImage(
 
   const storageKey = pageStorageKey(input);
   await getStorage().put({ bucket: "media", key: storageKey, body: input.buffer, mime: detected.mime });
+  await storePageVariants(storageKey, input.buffer, size?.width ?? null);
 
   const [row] = await db
     .insert(media)
