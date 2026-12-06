@@ -15741,3 +15741,18 @@ Yazar sözleşmesi ve sözleşme doğrulaması aynen.
 **Doğrulama:** `article-status.test.ts` (formsuz yayın, lisans kapısı),
 `lifecycle.test.ts` (sözleşmeyle yayın, yayımlanmış metni sürüm geçmişiyle düzeltme),
 `evidence-guards.test.ts` (eski kayıtların korumaları), `issue-articles.test.ts`.
+
+## D-404 — Okuyucu: kapaktan çift sayfaya geçerken sayfalar ayrılmıyor
+
+Kapak çift sayfaya dönerken (ve geri) dönen kapak ile karşısındaki sayfa birbirinden
+uzaklaşıyor, ortada boşluk açılıyordu. Kaynak `page-flip` 2.0.7'nin `drawHard`'ı: sert
+sayfayı (kapak; kapak dönerken onun karşısı da sert çizilir) kutunun köşesinden çiziyor,
+kitabın kutudaki yerinden değil. Sol sayfa x = 0'da, ikisi de y = 0'da. Yumuşak sayfalar
+`rect.left`/`rect.top`'u ekliyor. Ekran çift sayfadan genişse (masaüstünde hep) sol yarı
+kutunun soluna kaçıyordu; geçiş bitince yumuşak çizime dönüldüğü için düzeliyordu.
+
+Düzeltme `magazine-flipbook.tsx`'te: her sayfanın `drawHard`'ı sarılır, çizimden sonra
+`transform` kitabın konumuyla (`getBoundsRect`) yeniden yazılır. Dönme ekseni
+(`transform-origin`) ve açı kütüphanenin kendisi. Yumuşak sayfa geçişleri, kutu ve merkezleme
+CSS'i değişmedi. Kütüphane dosyası yamanmadı: küçültülmüş tek satırlık paket 176 KB'lık
+okunmaz bir yama üretiyordu.

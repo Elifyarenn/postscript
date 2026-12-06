@@ -40,6 +40,8 @@ declare module "page-flip" {
     flipPrev(corner?: "top" | "bottom"): void;
     getCurrentPageIndex(): number;
     getPageCount(): number;
+    getPage(index: number): unknown;
+    getBoundsRect(): { left: number; top: number; width: number; height: number; pageWidth: number };
     getOrientation(): "portrait" | "landscape";
     /** The live settings object: a change takes effect on the next call. */
     getSettings(): Required<FlipSettings>;

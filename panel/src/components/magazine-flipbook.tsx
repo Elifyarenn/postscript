@@ -34,6 +34,34 @@ export type FlipbookHandle = {
 const NEAR = 4;
 
 /** A page without a picture of its own is laid out at the magazine's 3:4. */
+/**
+ * page-flip 2.0.7 draws a hard page (the cover, and the page facing it while
+ * the cover turns) from the box's corner, not from where the book sits in the
+ * box: the left one at x = 0 and both at y = 0. In a box wider than the
+ * spread, the turning pair split apart with a gap in the middle. The book's
+ * offset is put back after each such draw; soft pages already have it.
+ */
+type HardPage = {
+  orientation: number;
+  state: { hardDrawingAngle: number };
+  element: HTMLElement;
+  drawHard: (style?: string) => void;
+};
+
+function keepHardPagesInBook(book: PageFlip): void {
+  for (let at = 0; at < book.getPageCount(); at += 1) {
+    const page = book.getPage(at) as unknown as HardPage;
+    const drawHard = page.drawHard.bind(page);
+    page.drawHard = (style) => {
+      drawHard(style);
+      const rect = book.getBoundsRect();
+      // 0 is a left-hand page; a right-hand page starts at the spine
+      const x = page.orientation === 0 ? rect.left : rect.left + rect.width / 2;
+      page.element.style.transform = `translate3d(${x}px, ${rect.top}px, 0) rotateY(${page.state.hardDrawingAngle}deg)`;
+    };
+  }
+}
+
 function pageShape(pages: ReaderPage[]): { width: number; height: number } {
   const sized = pages.find((page) => page.imageWidth && page.imageHeight);
   return sized ? { width: sized.imageWidth!, height: sized.imageHeight! } : { width: 750, height: 1000 };
@@ -143,6 +171,7 @@ export function MagazineFlipbook({
           mobileScrollSupport: true,
         });
         book.loadFromHTML(slots);
+        keepHardPagesInBook(book);
         // Loading gives the box a min-width of two pages at minWidth, which for
         // one page is wider than any screen and pushes the page out of sight.
         // The reader's CSS sizes the box; the book then measures it again
