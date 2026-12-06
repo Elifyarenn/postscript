@@ -243,6 +243,8 @@ const PROFILE_TABS = [
   ["posts", "Gönderiler"],
   ["replies", "Yanıtlar"],
   ["favorites", "Beğeniler"],
+  // Published articles an admin assigned to this profile (D-405)
+  ["articles", "Dergi Yazıları"],
   ["about", "Hakkında"],
 ] as const;
 

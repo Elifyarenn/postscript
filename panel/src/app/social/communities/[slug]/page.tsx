@@ -10,10 +10,18 @@ import { getMemberSettings } from "@/services/social";
 import { Alert, Card, PageHeader } from "@/components/ui";
 import { PostComposer, PostList } from "@/components/social";
 import { MembershipButton } from "@/components/communities";
+import { MagazineArticleList } from "@/components/magazine";
+import { isCategoryCommunity, listCategoryArticles } from "@/services/article-profiles";
 
 export const metadata = { title: "Topluluk" };
 
-export default async function CommunityPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function CommunityPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ sekme?: string }>;
+}) {
   const { user } = await requireSession();
   const csrfToken = (await readCsrfToken()) ?? "";
   const { slug } = await params;
@@ -22,10 +30,15 @@ export default async function CommunityPage({ params }: { params: Promise<{ slug
     if (isAppError(error) && error.status === 404) notFound();
     throw error;
   });
-  const [posts, settings] = await Promise.all([
-    listCommunityPosts({ ...user }, community.id),
+  // A category's community also lists that category's published articles (D-405)
+  const isCategory = await isCategoryCommunity(community.name);
+  const showArticles = isCategory && (await searchParams).sekme === "yazilar";
+  const [posts, settings, magazineArticles] = await Promise.all([
+    showArticles ? Promise.resolve([]) : listCommunityPosts({ ...user }, community.id),
     getMemberSettings({ ...user }),
+    showArticles ? listCategoryArticles(community.name) : Promise.resolve([]),
   ]);
+  const base = `/social/communities/${encodeURIComponent(community.slug)}`;
 
   return (
     <>
@@ -63,13 +76,28 @@ export default async function CommunityPage({ params }: { params: Promise<{ slug
           <Alert tone="info">Bu toplulukta paylaşmak için önce katılın.</Alert>
         )}
 
+        {isCategory && (
+          <nav className="profile-tabs fit-line" aria-label="Topluluk sekmeleri">
+            <Link href={base} aria-current={showArticles ? undefined : "page"}>
+              Gönderiler
+            </Link>
+            <Link href={`${base}?sekme=yazilar`} aria-current={showArticles ? "page" : undefined}>
+              Dergi Yazıları
+            </Link>
+          </nav>
+        )}
+
         <Card>
-          <PostList
-            posts={posts}
-            csrfToken={csrfToken}
-            empty="Bu toplulukta henüz gönderi yok."
-            canModerate={canModerateCommunity(user)}
-          />
+          {showArticles ? (
+            <MagazineArticleList articles={magazineArticles} empty="Bu kategoride henüz yayımlanmış yazı yok." />
+          ) : (
+            <PostList
+              posts={posts}
+              csrfToken={csrfToken}
+              empty="Bu toplulukta henüz gönderi yok."
+              canModerate={canModerateCommunity(user)}
+            />
+          )}
         </Card>
       </div>
     </>

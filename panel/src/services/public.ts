@@ -9,7 +9,7 @@ import { profileHref } from "@/lib/profile-link";
 import { safeExternalUrl } from "@/lib/issue-hotspots";
 import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import { alias, type PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { articles, issuePages, issues, media, rightsGrants, users } from "@/db/schema";
@@ -22,6 +22,16 @@ export const articleFilterSchema = z.strictObject({
   query: z.string().trim().max(100).optional(),
   category: z.string().trim().max(100).optional(),
 });
+
+/**
+ * The community profile an admin assigned the article to (D-402). The byline
+ * links there and nowhere else (D-405); with none it is plain text.
+ */
+const profileUsers = alias(users, "profile_users");
+
+function bylineHref(username: string | null): string | null {
+  return username ? `/social/u/${encodeURIComponent(username)}` : null;
+}
 
 /**
  * How many published articles each category holds, most first — the profile
@@ -214,9 +224,11 @@ export async function getPublishedIssue(number: number) {
       displayName: users.displayName,
       authorSlug: users.penNameSlug,
       bylineChoice: rightsGrants.bylineChoice,
+      profileUsername: profileUsers.username,
     })
     .from(articles)
     .leftJoin(users, eq(articles.authorId, users.id))
+    .leftJoin(profileUsers, and(eq(articles.profileUserId, profileUsers.id), isNull(profileUsers.deletedAt)))
     .leftJoin(rightsGrants, signedGrantFor(articles.id))
     .where(
       and(eq(articles.issueId, issue.id), eq(articles.status, "published"), isNull(articles.deletedAt)),
@@ -242,6 +254,7 @@ export async function getPublishedIssue(number: number) {
           })
         : null,
       authorSlug: row.authorSlug,
+      authorHref: bylineHref(row.profileUsername),
     })),
   };
 }
@@ -272,9 +285,11 @@ export async function getPublicArticle(slug: string) {
       bio: users.bio,
       socialLinks: users.socialLinks,
       bylineChoice: rightsGrants.bylineChoice,
+      profileUsername: profileUsers.username,
     })
     .from(articles)
     .leftJoin(users, eq(articles.authorId, users.id))
+    .leftJoin(profileUsers, and(eq(articles.profileUserId, profileUsers.id), isNull(profileUsers.deletedAt)))
     .leftJoin(issues, eq(articles.issueId, issues.id))
     .leftJoin(rightsGrants, signedGrantFor(articles.id))
     .where(and(eq(articles.slug, slug), isNull(articles.deletedAt)))
@@ -303,6 +318,7 @@ export async function getPublicArticle(slug: string) {
     publishedAt: row.publishedAt,
     updatedAt: row.updatedAt,
     issueNumber: row.issueNumber,
+    authorHref: bylineHref(row.profileUsername),
     author: row.displayName
       ? publicAuthor({
           penName: row.penName,
@@ -406,9 +422,11 @@ export async function listRecentArticles(limit = 20, rawFilter: unknown = {}) {
       displayName: users.displayName,
       authorSlug: users.penNameSlug,
       bylineChoice: rightsGrants.bylineChoice,
+      profileUsername: profileUsers.username,
     })
     .from(articles)
     .leftJoin(users, eq(articles.authorId, users.id))
+    .leftJoin(profileUsers, and(eq(articles.profileUserId, profileUsers.id), isNull(profileUsers.deletedAt)))
     .leftJoin(issues, eq(articles.issueId, issues.id))
     .leftJoin(rightsGrants, signedGrantFor(articles.id))
     .where(and(...conditions))
@@ -418,9 +436,10 @@ export async function listRecentArticles(limit = 20, rawFilter: unknown = {}) {
   const starts = await startPagesFor(rows.map((row) => row.id));
 
   // The byline is resolved here, so `display_name` never leaves this module
-  return rows.map(({ id, penName, displayName, bylineChoice, ...rest }) => ({
+  return rows.map(({ id, penName, displayName, bylineChoice, profileUsername, ...rest }) => ({
     ...rest,
     readerHref: starts.get(id)?.href ?? null,
+    authorHref: bylineHref(profileUsername),
     authorName: displayName
       ? publicByline({ penName, displayName, bylineChoice })
       : null,

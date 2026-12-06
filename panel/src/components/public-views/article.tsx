@@ -126,9 +126,10 @@ export async function ArticleView({
       <PageHeader title={article.title} description={article.summary ?? undefined} />
 
       <p className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+        {/* The byline links to the community profile an admin assigned, else nowhere (D-405) */}
         {article.author &&
-          (article.author.slug ? (
-            <Link href={`/magazine/authors/${article.author.slug}`} className="hover:text-ink">
+          (article.authorHref ? (
+            <Link href={article.authorHref} className="hover:text-ink">
               {article.author.name}
             </Link>
           ) : (
@@ -201,9 +202,9 @@ export async function ArticleView({
           <h2 className="font-serif text-base">{article.author.name}</h2>
           {article.author.bio && <p className="mt-1 text-sm text-muted">{article.author.bio}</p>}
           <AuthorLinks links={article.author.socialLinks} />
-          {article.author.slug && (
+          {article.authorHref && (
             <p className="mt-3 text-sm">
-              <Link href={`/magazine/authors/${article.author.slug}`} className="text-accent">
+              <Link href={`${article.authorHref}?tab=articles`} className="text-accent">
                 Bu yazarın bütün yazıları
               </Link>
             </p>

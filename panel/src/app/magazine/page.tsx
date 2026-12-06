@@ -77,7 +77,7 @@ export default async function MagazinePage({
                   slug={article.slug}
                   summary={article.summary}
                   author={article.authorName}
-                  authorSlug={article.authorSlug}
+                  authorHref={article.authorHref}
                   issueNumber={article.issueNumber}
                   publishedAt={article.publishedAt}
                   category={article.category}

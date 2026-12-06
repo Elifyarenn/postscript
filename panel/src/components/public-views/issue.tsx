@@ -178,7 +178,7 @@ export async function IssueView({
                   slug={article.slug}
                   summary={article.summary}
                   author={article.author}
-                  authorSlug={article.authorSlug}
+                  authorHref={article.authorHref}
                   publishedAt={article.publishedAt}
                 />
               ))}

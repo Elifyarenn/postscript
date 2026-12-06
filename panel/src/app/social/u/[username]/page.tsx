@@ -16,7 +16,7 @@ import {
 } from "@/services/posts";
 import { listCategoryCounts } from "@/services/public";
 import { listProfileArticles } from "@/services/article-profiles";
-import { formatIssueNumber } from "@/lib/site";
+import { MagazineArticleList } from "@/components/magazine";
 import {
   Avatar,
   memberName,
@@ -73,7 +73,7 @@ export default async function ProfilePage({
   if (tab === "favorites" && !profile.isSelf) tab = "posts";
 
   const [feed, ownPosts, categories, comments, magazineArticles] = await Promise.all([
-    tab === "about"
+    tab === "about" || tab === "articles"
       ? Promise.resolve<ProfileFeed | null>(null)
       : listProfileFeed({ ...user }, profile.username, tab, Number.parseInt(query.sayfa ?? "1", 10)),
     // The side column's featured post always comes from the member's own posts,
@@ -81,7 +81,7 @@ export default async function ProfilePage({
     listProfilePosts({ ...user }, profile.username, "posts"),
     listCategoryCounts(),
     listProfileComments({ ...user }, profile.username),
-    listProfileArticles(profile.username),
+    tab === "articles" ? listProfileArticles(profile.username) : Promise.resolve([]),
   ]);
   const featured = pickFeatured(ownPosts);
 
@@ -95,7 +95,11 @@ export default async function ProfilePage({
 
       <div className="profile-body">
         <div className="min-w-0">
-          {tab === "about" || !feed ? (
+          {tab === "articles" ? (
+            <div className="aside-card">
+              <MagazineArticleList articles={magazineArticles} empty="Bu profile atanmış yayımlanmış yazı yok." />
+            </div>
+          ) : tab === "about" || !feed ? (
             <dl className="aside-card space-y-3 text-sm">
               <div>
                 <dt className="text-muted">Biyografi</dt>
@@ -122,29 +126,6 @@ export default async function ProfilePage({
         </div>
 
         <aside className="profile-aside" aria-label="Yan sütun">
-          {magazineArticles.length > 0 && (
-            <section className="aside-card" aria-labelledby="magazine-articles-title">
-              <h2 id="magazine-articles-title">Dergideki yazıları</h2>
-              <ul className="aside-articles">
-                {magazineArticles.map((item) => (
-                  <li key={item.slug}>
-                    <Link href={`/magazine/articles/${item.slug}`} className="aside-article-title">
-                      {item.title}
-                    </Link>
-                    <p className="aside-article-meta">
-                      {item.category && (
-                        <Link href={`/magazine?kategori=${encodeURIComponent(item.category)}`}>{item.category}</Link>
-                      )}
-                      <Link href={`/magazine/issues/${item.issueNumber}`}>
-                        Sayı {formatIssueNumber(item.issueNumber)} · {item.issueTitle}
-                      </Link>
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
           <section className="aside-card" aria-labelledby="comments-title">
             <h2 id="comments-title">Son yorumlar</h2>
             {comments.length === 0 ? (

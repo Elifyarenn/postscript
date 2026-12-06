@@ -15756,3 +15756,33 @@ Düzeltme `magazine-flipbook.tsx`'te: her sayfanın `drawHard`'ı sarılır, çi
 (`transform-origin`) ve açı kütüphanenin kendisi. Yumuşak sayfa geçişleri, kutu ve merkezleme
 CSS'i değişmedi. Kütüphane dosyası yamanmadı: küçültülmüş tek satırlık paket 176 KB'lık
 okunmaz bir yama üretiyordu.
+
+## D-405 — Yazar adı atanmış topluluk profiline bağlanır; "Dergi Yazıları" sekmeleri
+
+Ürün sahibi: web yazılarındaki yazar adları yönetim panelinden atanmış topluluk
+profillerine bağlansın, atanmamışlarda künye bağlantısız kalsın. Yazar profillerine ve
+kategori topluluklarına "Dergi Yazıları" sekmesi eklensin.
+
+- **Künye bağlantısı:** yazı sayfası ve yazı kartları (dergi listesi, sayı sayfası)
+  yazarın adını `articles.profile_user_id`'deki üyenin `/social/u/:username` sayfasına
+  bağlar. Atama yoksa ya da üye silinmişse ad düz metin. Adın kendisi değişmedi
+  (`author_id` + yayın adı seçimi). Eskiden ad mahlas sayfasına (`/magazine/authors/…`)
+  gidiyordu; o sayfa duruyor, künye artık oraya bağlanmıyor. Yazının altındaki "Bu
+  yazarın bütün yazıları" bağlantısı da profilin sekmesine gider, atama yoksa görünmez.
+- **Profil sekmesi:** `/social/u/:username?tab=articles`, o profile atanmış yazılar.
+  D-402'de yan sütuna konan kutu bu sekmeye taşındı.
+- **Kategori topluluğu sekmesi:** `/social/communities/:slug?sekme=yazilar`. Topluluk adı
+  bir yazı alanının (`writer_areas.name`) adıysa sekme görünür ve o kategorideki yayımlanmış
+  yazıları otomatik listeler. Eşleşme addan: yeni kolon yok. Kategoriler ve toplulukları
+  aynı adla açılmış; canlıda 11 kategori topluluğunun hepsi eşleşiyor. Sayı toplulukları
+  ("Sayı 01: Obsession" vb.) alan olmadığı için sekme almaz.
+- **Ne listelenir:** yalnızca okurun açabildiği yazılar: `published`, silinmemiş, sayısı
+  yayımlanmış ve örnek değil. Taslak, arşiv, geri çekilmiş, zamanlanmış görünmez.
+- **Kendiliğinden yansıma:** sekmeler oturumlu dinamik sayfalar; her açılışta sorgulanır.
+  Atama değişince `refreshPublicPages()` çağrılır, böylece önbellekteki yazı sayfalarının
+  künye bağlantısı da yenilenir. Yayın ve kategori değişiklikleri zaten bunu çağırıyor.
+- Yetki değişmedi: profil ve topluluk sayfaları oturum ister; oturumsuz okur künyeye
+  basınca girişe gider.
+
+**Doğrulama:** `article-profiles.test.ts` (künye bağlantısı var/yok, kategori listesi yalnızca
+yayımlanmış, kategori topluluğu tanıma, sayı kapanınca sekmeden düşme).

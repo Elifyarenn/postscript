@@ -1,10 +1,18 @@
-// An article shown on a member's profile by hand (D-402): admins only, audited, the byline untouched
+// An article shown on a member's profile by hand (D-402): admins only, audited, the byline's name untouched;
+// the byline links to that profile, and category communities list their published articles (D-405)
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, type Database } from "@/db/client";
-import { articles, auditLog, users } from "@/db/schema";
+import { articles, auditLog, issues, users, writerAreas } from "@/db/schema";
 import { isAppError } from "@/lib/errors";
-import { articleProfileOf, assignArticleProfile, listProfileArticles } from "@/services/article-profiles";
+import {
+  articleProfileOf,
+  assignArticleProfile,
+  isCategoryCommunity,
+  listCategoryArticles,
+  listProfileArticles,
+} from "@/services/article-profiles";
+import { getPublicArticle } from "@/services/public";
 import { resetTables, setupTestDatabase, teardownTestDatabase } from "../helpers/db";
 import { actorOf, createUser, noMeta, testIssueId } from "../helpers/factories";
 
@@ -25,14 +33,24 @@ async function member(username: string) {
   return user;
 }
 
-async function article(status: "published" | "ready_for_publishing", authorId: string) {
+async function publishedIssueId() {
+  const id = await testIssueId();
+  await db.update(issues).set({ status: "published", publishedAt: new Date() }).where(eq(issues.id, id));
+  return id;
+}
+
+async function article(
+  status: "published" | "ready_for_publishing" | "archived",
+  authorId: string,
+  category = "Psikoloji",
+) {
   const [row] = await db
     .insert(articles)
     .values({
-      issueId: await testIssueId(),
+      issueId: await publishedIssueId(),
       title: `Yazı ${status}`,
-      slug: `yazi-${status}`,
-      category: "Psikoloji",
+      slug: `yazi-${status}-${category.length}`,
+      category,
       status,
       authorId,
       publishedAt: status === "published" ? new Date() : null,
@@ -103,5 +121,43 @@ describe("assignArticleProfile", () => {
 
     expect(await status(assignArticleProfile(editor, published.id, "ayse", noMeta))).toBe(403);
     expect(await status(assignArticleProfile(admin, published.id, "yok-boyle", noMeta))).toBe(400);
+  });
+});
+
+describe("the byline and the Dergi Yazıları tabs (D-405)", () => {
+  it("links the byline to the assigned profile, and to nothing without one", async () => {
+    const admin = actorOf(await createUser({ role: "admin" }));
+    const writer = await createUser({ role: "writer" });
+    await member("ayse");
+    const published = await article("published", writer.id);
+
+    expect((await getPublicArticle(published.slug)).authorHref).toBeNull();
+    await assignArticleProfile(admin, published.id, "ayse", noMeta);
+    expect((await getPublicArticle(published.slug)).authorHref).toBe("/social/u/ayse");
+  });
+
+  it("lists a category's published articles only, and knows a category's community", async () => {
+    const writer = await createUser({ role: "writer" });
+    await db.insert(writerAreas).values({ name: "Tarih & Dünya" }).onConflictDoNothing();
+    await article("published", writer.id, "Tarih & Dünya");
+    await article("ready_for_publishing", writer.id, "Tarih & Dünya");
+    await article("archived", writer.id, "Tarih & Dünya");
+    await article("published", writer.id, "Psikoloji");
+
+    expect((await listCategoryArticles("Tarih & Dünya")).map((row) => row.title)).toEqual(["Yazı published"]);
+    expect(await isCategoryCommunity("Tarih & Dünya")).toBe(true);
+    expect(await isCategoryCommunity("Sayı 01: Obsession")).toBe(false);
+  });
+
+  it("drops an article from the tabs once its issue is closed", async () => {
+    const admin = actorOf(await createUser({ role: "admin" }));
+    const writer = await createUser({ role: "writer" });
+    await member("ayse");
+    const published = await article("published", writer.id);
+    await assignArticleProfile(admin, published.id, "ayse", noMeta);
+    await db.update(issues).set({ status: "archived" }).where(eq(issues.id, published.issueId));
+
+    expect(await listProfileArticles("ayse")).toEqual([]);
+    expect(await listCategoryArticles("Psikoloji")).toEqual([]);
   });
 });

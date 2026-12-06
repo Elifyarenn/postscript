@@ -14,7 +14,8 @@ export type ArticleCardProps = {
   slug: string;
   summary?: string | null;
   author?: string | null;
-  authorSlug?: string | null;
+  /** The community profile the byline links to, when an admin assigned one (D-405). */
+  authorHref?: string | null;
   issueNumber?: number | null;
   publishedAt?: Date | string | null;
   category?: string | null;
@@ -27,7 +28,7 @@ export function ArticleCard({
   slug,
   summary,
   author,
-  authorSlug,
+  authorHref,
   issueNumber,
   publishedAt,
   category,
@@ -45,8 +46,8 @@ export function ArticleCard({
 
       <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         {author &&
-          (authorSlug ? (
-            <Link href={`/magazine/authors/${authorSlug}`} className="hover:text-ink">
+          (authorHref ? (
+            <Link href={authorHref} className="hover:text-ink">
               {author}
             </Link>
           ) : (
@@ -123,3 +124,32 @@ const PLATFORM_LABELS: Record<string, string> = {
   tiktok: "TikTok",
   substack: "Substack",
 };
+
+/**
+ * The "Dergi Yazıları" tab of a member profile and of a category community
+ * (D-405): published articles as cards, each opening its article page.
+ */
+export function MagazineArticleList({
+  articles,
+  empty,
+}: {
+  articles: { title: string; slug: string; summary: string | null; category: string | null; issueNumber: number; publishedAt: Date | null }[];
+  empty: string;
+}) {
+  if (articles.length === 0) return <p className="text-sm text-muted">{empty}</p>;
+  return (
+    <div>
+      {articles.map((article) => (
+        <ArticleCard
+          key={article.slug}
+          title={article.title}
+          slug={article.slug}
+          summary={article.summary}
+          issueNumber={article.issueNumber}
+          publishedAt={article.publishedAt}
+          category={article.category}
+        />
+      ))}
+    </div>
+  );
+}
