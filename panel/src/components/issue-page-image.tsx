@@ -49,8 +49,14 @@ export function IssuePageImage({
   showAllAreas = false,
   suppressClicks,
   sizes,
+  priority = "auto",
 }: {
   page: ReaderPage;
+  /**
+   * How urgently the browser should fetch the picture (D-401): the page being
+   * read before the ones fetched ahead, so a jump does not wait behind them.
+   */
+  priority?: "high" | "low" | "auto";
   onHotspot: (area: ReaderHotspot) => void;
   showAllAreas?: boolean;
   /** True right after a drag, so panning never opens what it passed over. */
@@ -66,6 +72,10 @@ export function IssuePageImage({
   // Keyed by address, so turning to another page starts fresh
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const failed = page.imageUrl !== null && failedUrl === page.imageUrl;
+  // Until the picture is in, the page says it is coming rather than stand
+  // empty (D-401); a picture the browser already has counts as in at once
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const loading = page.imageUrl !== null && !failed && loadedUrl !== page.imageUrl;
   const known = Boolean(page.imageWidth && page.imageHeight);
   // The ratio sizes the page before its picture arrives, so nothing jumps
   const style = known
@@ -83,8 +93,18 @@ export function IssuePageImage({
           Bu sayfanın görseli şu anda yüklenemedi.
         </p>
       )}
+      {loading && (
+        <span className="page-image-loading" aria-hidden>
+          <span className="page-image-spinner" />
+          Sayfa yükleniyor…
+        </span>
+      )}
       {page.imageUrl && !failed && (
         <img
+          ref={(element) => {
+            if (element?.complete && element.naturalWidth > 0) setLoadedUrl(page.imageUrl);
+          }}
+          fetchPriority={priority}
           src={page.imageUrl}
           srcSet={sizes && page.imageWidth ? pageSrcSet(page.imageUrl, page.imageWidth) : undefined}
           sizes={sizes && page.imageWidth ? sizes : undefined}
@@ -94,6 +114,7 @@ export function IssuePageImage({
           decoding="async"
           draggable={false}
           aria-describedby={page.transcript ? describedBy : undefined}
+          onLoad={() => setLoadedUrl(page.imageUrl)}
           onError={() => setFailedUrl(page.imageUrl)}
         />
       )}

@@ -11,7 +11,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <Link href="/" className="mb-8 block text-center">
-          <span className="font-serif text-3xl tracking-tight text-ink">postscript</span>
+          <span className="font-serif text-3xl tracking-tight text-ink">PostScript</span>
           <span className="mt-1 block text-xs tracking-[0.3em] text-muted uppercase">
             e-dergi
           </span>

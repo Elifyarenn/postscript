@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BookOpen } from "lucide-react";
 import { notFound } from "next/navigation";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -63,6 +64,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       authors: article.author?.slug ? [`/magazine/authors/${article.author.slug}`] : undefined,
       section: article.category ?? undefined,
     },
+    // The page the article starts on in the magazine is its share picture (D-401)
+    image: article.reader?.mediaId
+      ? { url: `/api/issue-pages/${article.reader.pageId}/media/${article.reader.mediaId}?w=1280`, alt: article.title }
+      : undefined,
   });
 }
 
@@ -134,6 +139,7 @@ export async function ArticleView({
             <span aria-hidden>·</span>
             <Link href={`/magazine/issues/${article.issueNumber}`} className="hover:text-ink">
               Sayı {article.issueNumber}
+              {article.issueTitle ? ` · ${article.issueTitle}` : ""}
             </Link>
           </>
         )}
@@ -146,10 +152,25 @@ export async function ArticleView({
         {article.category && (
           <>
             <span aria-hidden>·</span>
-            <span>{article.category}</span>
+            <Link href={`/magazine?kategori=${encodeURIComponent(article.category)}`} className="hover:text-ink">
+              {article.category}
+            </Link>
           </>
         )}
       </p>
+
+      {/* The same text as it was laid out, opened at its first page (D-401) */}
+      {article.reader && (
+        <p className="mb-6">
+          <Link
+            href={article.reader.href}
+            className="inline-flex items-center gap-2 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-paper"
+          >
+            <BookOpen aria-hidden className="size-4" />
+            Dergide bu sayfadan oku
+          </Link>
+        </p>
+      )}
 
       {articleId && user && (
         <div className="mb-6">

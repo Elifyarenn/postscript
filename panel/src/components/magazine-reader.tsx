@@ -212,6 +212,18 @@ export function MagazineReader({
   // How many pages share the width: the book keeps room for two even on the cover
   const across = flipActive ? (spread ? 2 : 1) : shown.length;
 
+  // Where the reader has stopped (D-401). Holding an arrow key or tapping
+  // "Sonraki" fast passes pages that are never looked at; their neighbours'
+  // pictures wait until the reader rests, so the page they land on is not
+  // queued behind a dozen they flew past
+  const [settledIndex, setSettledIndex] = useState(index);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledIndex(index), 350);
+    return () => window.clearTimeout(timer);
+  }, [index]);
+  const moving = settledIndex !== index;
+  const shownIds = new Set(shown.map((page) => page.id));
+
   // The next pages are fetched while this one is read, so a turn shows a
   // picture the browser already has instead of waiting on the server (D-343).
   // Same srcset and sizes as the page will be drawn with, so the browser picks
@@ -219,6 +231,8 @@ export function MagazineReader({
   // started download is not dropped
   const preloadRef = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
+    // Not while pages are being turned in a run: only where the reader stops (D-401)
+    if (moving) return;
     const sizes = pageSizes(1, across);
     preloadRef.current = pagesToPreload(pages, start, shown.length, spread).flatMap((page) => {
       if (!page.imageUrl || !page.imageWidth) return [];
@@ -229,7 +243,7 @@ export function MagazineReader({
       image.srcset = pageSrcSet(page.imageUrl, page.imageWidth);
       return [image];
     });
-  }, [across, pages, shown.length, spread, start]);
+  }, [across, moving, pages, shown.length, spread, start]);
 
   // A preview is the team's, not a reading
   useEffect(() => {
@@ -594,12 +608,13 @@ export function MagazineReader({
             onFail={onFlipFail}
             renderPage={(page, near) =>
               page.imageUrl ? (
-                near ? (
+                near && (shownIds.has(page.id) || !moving) ? (
                   <IssuePageImage
                     page={page}
                     onHotspot={openHotspot}
                     suppressClicks={suppressClicks}
                     sizes={pageSizes(1, across)}
+                    priority={shownIds.has(page.id) ? "high" : "low"}
                   />
                 ) : (
                   // Far from the open page: its place, not yet its picture
@@ -623,6 +638,7 @@ export function MagazineReader({
                   onHotspot={openHotspot}
                   suppressClicks={suppressClicks}
                   sizes={pageSizes(zoom, shown.length)}
+                  priority="high"
                 />
               ) : (
                 // Laid out from a template before D-240 and never given a

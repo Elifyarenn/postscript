@@ -24,6 +24,13 @@ describe("isNavActive (D-112)", () => {
     expect(isNavActive("/socialize", "/social")).toBe(false);
   });
 
+  it("marks the community entry on the welcome page and inside the community (D-401)", () => {
+    expect(isNavActive("/topluluk", "/topluluk")).toBe(true);
+    expect(isNavActive("/social", "/topluluk")).toBe(true);
+    expect(isNavActive("/social/messages", "/topluluk")).toBe(true);
+    expect(isNavActive("/socialize", "/topluluk")).toBe(false);
+  });
+
   it("never treats an anchor as a page", () => {
     expect(isNavActive("/", "/#kategoriler")).toBe(false);
     expect(isNavActive("/kategoriler", "/kategoriler")).toBe(true);

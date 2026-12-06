@@ -438,7 +438,7 @@ export function IssuePageSheet({
           <div className="page-cover">
             {page.imageUrl && <Picture page={page} preview={preview} className="page-cover-art" />}
             <div className="page-cover-words">
-              <p className="page-cover-mark">postscript</p>
+              <p className="page-cover-mark">PostScript</p>
               {heading}
               {standfirst}
             </div>
@@ -452,7 +452,7 @@ export function IssuePageSheet({
             <div className="page-cover-words">
               {heading}
               {standfirst}
-              <p className="page-cover-mark">postscript</p>
+              <p className="page-cover-mark">PostScript</p>
             </div>
           </div>
         );

@@ -60,7 +60,7 @@ describe("a published picture's answer", () => {
       params: Promise.resolve({ id: page.id, mediaId }),
     });
     expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=3600, immutable");
     // The CDN keeps it a day; the browser, which no purge reaches, an hour (D-352)
     expect(response.headers.get("vercel-cdn-cache-control")).toBe("max-age=86400");
     expect(response.headers.get("vercel-cache-tag")).toBe(`${issueCacheTag(issue.id)},${pageCacheTag(page.id)}`);

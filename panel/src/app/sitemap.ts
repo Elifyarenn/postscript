@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { env } from "@/lib/env";
-import { listPublicAuthors, listPublishedIssues, listSitemapArticles } from "@/services/public";
+import { listPublicAuthors, listCategoryCounts, listPublishedIssues, listSitemapArticles } from "@/services/public";
 
 // Always render per request: a build-time snapshot would ship a stale sitemap
 // and would force a database connection during `next build`.
@@ -17,10 +17,11 @@ export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = env().SITE_URL.replace(/\/+$/, "");
 
-  const [issues, articles, authors] = await Promise.all([
+  const [issues, articles, authors, categories] = await Promise.all([
     listPublishedIssues(),
     listSitemapArticles(),
     listPublicAuthors(),
+    listCategoryCounts(),
   ]);
 
   return [
@@ -44,6 +45,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...(article.lastModified ? { lastModified: article.lastModified } : {}),
       changeFrequency: "monthly" as const,
       priority: 0.7,
+    })),
+    // Only an area with something published in it is a page worth finding (D-401)
+    ...categories.map((row) => ({
+      url: `${baseUrl}/magazine?kategori=${encodeURIComponent(row.category)}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
     })),
     ...authors.map((author) => ({
       url: `${baseUrl}/magazine/authors/${author.slug}`,

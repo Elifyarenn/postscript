@@ -39,14 +39,18 @@ export function pageMetadata(options: {
     authors?: string[];
     section?: string;
   };
+  /** A share picture of the page's own, in place of the site card: an article's first magazine page (D-401). */
+  image?: { url: string; alt: string };
 }): Metadata {
   const description = options.description ?? SITE_DESCRIPTION;
   const fullTitle = options.title ? `${SITE_NAME} - ${options.title}` : SITE_NAME;
+  const image = options.image ?? SHARE_IMAGE;
 
   return {
     ...(options.title ? { title: options.title } : {}),
     description,
-    alternates: { canonical: options.path },
+    // Every public page points feed readers at the articles (D-401)
+    alternates: { canonical: options.path, types: { "application/rss+xml": [{ url: "/rss.xml", title: SITE_NAME }] } },
     openGraph: {
       ...(options.article ? { type: "article" as const, ...options.article } : { type: "website" as const }),
       locale: "tr_TR",
@@ -54,14 +58,14 @@ export function pageMetadata(options: {
       title: fullTitle,
       description,
       url: options.path,
-      images: [SHARE_IMAGE],
+      images: [image],
     },
     twitter: {
       card: "summary_large_image",
       site: X_HANDLE,
       title: fullTitle,
       description,
-      images: [SHARE_IMAGE.url],
+      images: [image.url],
     },
   };
 }

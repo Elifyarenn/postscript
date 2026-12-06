@@ -27,6 +27,9 @@ import {
   reorderIssueArticlesAction,
   setActiveIssueAction,
   queueIssuePublishedMailAction,
+  linkIssueArticlesAction,
+  publishIssueArticlesAction,
+  scheduleIssueArticlesAction,
   setIssueStatusAction,
   updateIssueAction,
 } from "../actions";
@@ -327,6 +330,55 @@ export default async function EditorIssuesPage() {
                         submitVariant="secondary"
                       >
                         <input type="hidden" name="issueId" value={issue.id} />
+                      </PanelForm>
+                    </div>
+                  )}
+
+                  {/* The issue's articles on the web, each tied to its page (D-401) */}
+                  {issue.status === "published" && !issue.adminOnly && (
+                    <div className="mt-5 space-y-4 border-t border-line pt-4">
+                      <div>
+                        <h4 className="mb-1 text-sm font-medium">Web yazıları</h4>
+                        <p className="mb-3 text-xs text-muted">
+                          Yayına hazır: {articles.filter((row) => row.status === "ready_for_publishing").length} ·
+                          zamanlanmış: {articles.filter((row) => row.status === "scheduled").length} · yayında:{" "}
+                          {articles.filter((row) => row.status === "published").length}. Eşleştirme, içindekiler
+                          başlığı yazının başlığıyla aynı olan sayfayı yazıya bağlar ve metin katmanı boş tasarım
+                          sayfasına yazının metnini ekler; elle girilmiş bağlantı ve metne dokunmaz.
+                        </p>
+                        <PanelForm
+                          action={linkIssueArticlesAction}
+                          csrfToken={csrfToken}
+                          submitLabel="Yazıları sayfalarla eşleştir"
+                          submitVariant="secondary"
+                        >
+                          <input type="hidden" name="issueId" value={issue.id} />
+                        </PanelForm>
+                      </div>
+                      <PanelForm
+                        action={publishIssueArticlesAction}
+                        csrfToken={csrfToken}
+                        submitLabel="Yayına hazır yazıların hepsini şimdi yayımla"
+                        submitVariant="secondary"
+                      >
+                        <input type="hidden" name="issueId" value={issue.id} />
+                      </PanelForm>
+                      <PanelForm
+                        action={scheduleIssueArticlesAction}
+                        csrfToken={csrfToken}
+                        submitLabel="Günde bir yazı olarak zamanla"
+                        submitVariant="secondary"
+                      >
+                        <>
+                          <input type="hidden" name="issueId" value={issue.id} />
+                          <Field
+                            label="İlk yazının günü"
+                            htmlFor={`first-day-${issue.id}`}
+                            hint="Sayfa sırasıyla her gün bir yazı; başka yazı zamanlanmış günler atlanır. Yazı o günün sabahki günlük çalışmada yayımlanır."
+                          >
+                            <Input id={`first-day-${issue.id}`} name="firstDay" type="date" required />
+                          </Field>
+                        </>
                       </PanelForm>
                     </div>
                   )}

@@ -332,7 +332,7 @@ export function ManorGame({
     body = (
       <section className="manor-cover" aria-labelledby="manor-title">
         <ManorEmblem mood="hall" className="manor-emblem manor-cover-emblem" />
-        <p className="manor-kicker">Eğlence &amp; Dedikodu · Gotizm</p>
+        <p className="manor-kicker">Eğlence &amp; Dedikodu · <span lang="en">GOTHIC</span></p>
         <h1 id="manor-title" ref={headingRef} tabIndex={-1} className="manor-cover-title">
           {cover.title}
         </h1>

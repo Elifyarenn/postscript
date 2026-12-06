@@ -102,7 +102,7 @@ export async function AboutView({
             <>
               <h2 id="about-heading">Hikâyemiz</h2>
               <p>
-                Postscript, hayalperestler, aşırı düşünenler, maceracılar ve meraklı zihinler için
+                PostScript, hayalperestler, aşırı düşünenler, maceracılar ve meraklı zihinler için
                 oluşturulmuş dijital bir dergi topluluğudur. Burada, vazgeçemediğimiz şeyleri
                 topluyoruz: hikâyeler, sanat, müzik, moda, kültür, psikoloji ve bunların arasındaki
                 tüm o güzel kaos.

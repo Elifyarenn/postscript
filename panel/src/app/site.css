@@ -692,6 +692,141 @@ html[data-playlist-open] .ps-site .topbar-note {
   color: var(--site-muted);
 }
 
+/* Front page lists of articles: newest and the issue's picks (D-401) */
+.ps-site .home-articles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  border-top: 1px solid var(--site-ink);
+  border-left: 1px solid var(--site-ink);
+}
+
+.ps-site .home-article {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border-right: 1px solid var(--site-ink);
+  border-bottom: 1px solid var(--site-ink);
+}
+
+.ps-site .home-article-kicker {
+  color: var(--site-muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ps-site .home-article-title {
+  color: var(--site-wine);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.ps-site .home-article-title a:hover,
+.ps-site .home-article-kicker:hover,
+.ps-site .home-article-read:hover {
+  text-decoration: underline;
+}
+
+.ps-site .home-article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: auto;
+  color: var(--site-muted);
+  font-size: 0.9rem;
+}
+
+.ps-site .home-article-read {
+  color: var(--site-ink);
+  font-style: italic;
+}
+
+/* "Rastgele Oku": a night band in the paper column (D-401) */
+.ps-site .home-random {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  background: var(--site-night);
+  color: var(--site-paper);
+}
+
+.ps-site .home-random-star {
+  width: 2.5rem;
+  height: auto;
+  flex: none;
+}
+
+.ps-site .home-random > div {
+  flex: 1 1 18rem;
+}
+
+.ps-site .home-random-title {
+  font-family: var(--font-italic), Georgia, serif;
+  font-size: 1.6rem;
+  font-style: italic;
+  line-height: 1.2;
+}
+
+.ps-site .home-random-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ps-site .home-random-button svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.ps-site .home-about p {
+  max-width: 46rem;
+  margin: 0.25rem 0 1rem;
+  font-size: 1.1rem;
+  line-height: 1.6;
+}
+
+/* The archive: every published issue, its first page as the cover (D-401) */
+.ps-site .home-archive {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 45%), 1fr));
+  gap: 1.5rem;
+}
+
+.ps-site .home-archive-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.ps-site .home-archive-item .issue-cover {
+  margin-bottom: 0.4rem;
+  font-size: 3rem;
+}
+
+.ps-site .home-archive-number,
+.ps-site .home-archive-date {
+  color: var(--site-muted);
+  font-size: 0.85rem;
+}
+
+.ps-site .home-archive-number {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ps-site .home-archive-title {
+  color: var(--site-wine);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.ps-site .home-archive-item:hover .home-archive-title {
+  text-decoration: underline;
+}
+
 .ps-site .category-rail {
   display: grid;
   grid-auto-columns: minmax(15rem, 1fr);
@@ -5614,6 +5749,41 @@ html:has(.profile-editor[open]) {
   color: var(--site-ink);
 }
 
+/* A page on its way: a quiet ring on the paper the picture will cover (D-401) */
+.ps-site .page-image-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: var(--site-muted);
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+
+.ps-site .page-image-spinner {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 3px solid color-mix(in srgb, var(--site-wine) 25%, transparent);
+  border-top-color: var(--site-wine);
+  border-radius: 50%;
+  animation: page-image-spin 0.9s linear infinite;
+}
+
+@keyframes page-image-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-site .page-image-spinner {
+    animation: none;
+  }
+}
+
 .ps-site .page-image img {
   display: block;
   width: auto;
@@ -6569,4 +6739,40 @@ html:has(.profile-editor[open]) {
     letter-spacing: 0.02em;
     text-align: center;
   }
+}
+
+/* The community's door for a visitor without a session (D-401) */
+.ps-site .community-welcome {
+  display: grid;
+  gap: 1.75rem;
+  max-width: 52rem;
+}
+
+.ps-site .community-welcome-lead {
+  font-size: 1.15rem;
+  line-height: 1.6;
+}
+
+.ps-site .community-welcome-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.ps-site .community-welcome-list li {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--site-rule);
+}
+
+.ps-site .community-welcome-list h2 {
+  margin-bottom: 0.35rem;
+  color: var(--site-wine);
+  font-weight: 700;
+}
+
+.ps-site .community-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
 }

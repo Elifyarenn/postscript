@@ -13,7 +13,8 @@ export const SITE_NAV: SiteNavItem[] = [
   { href: "/kategoriler", label: "Kategoriler" },
   { href: "/hakkinda", label: "Hakkında" },
   { href: "/magazine/issues", label: "Sayılar" },
-  { href: "/social", label: "Topluluk" },
+  // The welcome page for a visitor; a member is sent on to /social (D-401)
+  { href: "/topluluk", label: "Topluluk" },
   { href: "/iletisim", label: "İletişim" },
 ];
 
@@ -75,6 +76,8 @@ export function communityTabHref(tab: CommunityTab): string {
 export function isNavActive(pathname: string, href: string): boolean {
   if (href.includes("#")) return false;
   if (href === "/") return pathname === "/";
+  // The community lives under /social; its menu entry is the welcome page (D-401)
+  if (href === "/topluluk" && (pathname === "/social" || pathname.startsWith("/social/"))) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

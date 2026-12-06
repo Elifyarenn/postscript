@@ -103,7 +103,7 @@ export async function IssuesView({ user }: { user: SessionUser | null }) {
 
         {issues.length === 0 ? (
           <>
-            <p className="issues-empty">Yayınlanmış sayı yok. İlk sayı yolda.</p>
+            <p className="issues-empty">Yayınlanmış sayı yok.</p>
             <ul className="issue-grid" aria-hidden>
               {PLACEHOLDER_SLOTS.map((slot) => (
                 <li key={slot} className="issue-card is-placeholder">
@@ -112,7 +112,7 @@ export async function IssuesView({ user }: { user: SessionUser | null }) {
                   </span>
                   <div className="issue-text">
                     <p className="issue-title">
-                      POSTSCRIPT: <span className="fit-line">Çok yakında</span>
+                      <span lang="en">PostScript:</span> <span className="fit-line">Çok yakında</span>
                     </p>
                   </div>
                 </li>
@@ -146,7 +146,7 @@ export async function IssuesView({ user }: { user: SessionUser | null }) {
                   {index === 0 && <p className="issue-new">Yeni!</p>}
                   <h3 className="issue-title">
                     <Link href={`/magazine/issues/${issue.number}`}>
-                      POSTSCRIPT: <span className="fit-line">{issue.title}</span>
+                      <span lang="en">PostScript:</span> <span className="fit-line">{issue.title}</span>
                     </Link>
                   </h3>
                   {issue.blurb ? (

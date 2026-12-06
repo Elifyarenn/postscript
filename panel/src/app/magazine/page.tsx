@@ -4,14 +4,16 @@ import { ArticleCard } from "@/components/magazine";
 import { SiteTitle } from "@/components/site-ui";
 import { Alert, Card, EmptyState } from "@/components/ui";
 import { formatDate } from "@/lib/utils";
-import { pageMetadata } from "@/lib/seo";
+import type { Metadata } from "next";
+import { magazineMetadataFor } from "./metadata";
 
-// Search and category views share the list's canonical address (D-257)
-export const metadata = pageMetadata({
-  title: "Dergi",
-  description: "PostScript Dergi'nin son yazıları ve sayıları: edebiyat, psikoloji ve kültür üzerine Türkçe yazılar.",
-  path: "/magazine",
-});
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; kategori?: string }>;
+}): Promise<Metadata> {
+  return magazineMetadataFor(await searchParams);
+}
 
 /**
  * The magazine's front: the newest writing, then the issues. Public (D-257).
@@ -41,7 +43,7 @@ export default async function MagazinePage({
 
   return (
     <>
-      <SiteTitle description="Ayda iki sayı, yalnızca burada.">Dergi</SiteTitle>
+      <SiteTitle description="Yazılar, sayılar ve dahası: hepsi burada.">Dergi</SiteTitle>
 
       <div className="space-y-6">
         {params.verified && (
@@ -65,7 +67,7 @@ export default async function MagazinePage({
               <EmptyState>
                 {filtering
                   ? "Bu aramaya uyan yayımlanmış bir yazı yok."
-                  : "Henüz yayınlanmış bir yazı yok. İlk sayı yolda."}
+                  : "Web'de henüz yayımlanmış bir yazı yok. Sayıları aşağıdan okuyabilirsiniz."}
               </EmptyState>
             ) : (
               recent.map((article) => (
@@ -78,6 +80,8 @@ export default async function MagazinePage({
                   authorSlug={article.authorSlug}
                   issueNumber={article.issueNumber}
                   publishedAt={article.publishedAt}
+                  category={article.category}
+                  readerHref={article.readerHref}
                 />
               ))
             )}
@@ -102,7 +106,7 @@ export default async function MagazinePage({
                           Sayı {issue.number}
                         </span>
                         <span className="mt-0.5 block font-serif text-base">{issue.title}</span>
-                        {issue.theme && (
+                        {issue.theme && !sameWords(issue.theme, issue.title) && (
                           <span className="block text-sm text-muted">{issue.theme}</span>
                         )}
                         {issue.publishedAt && (
@@ -121,4 +125,9 @@ export default async function MagazinePage({
       </div>
     </>
   );
+}
+
+/** An issue whose theme is its title says it once. */
+function sameWords(a: string, b: string): boolean {
+  return a.trim().toLocaleLowerCase("tr") === b.trim().toLocaleLowerCase("tr");
 }

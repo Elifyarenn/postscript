@@ -17,6 +17,9 @@ export type ArticleCardProps = {
   authorSlug?: string | null;
   issueNumber?: number | null;
   publishedAt?: Date | string | null;
+  category?: string | null;
+  /** The page of the magazine the article starts on (D-401). */
+  readerHref?: string | null;
 };
 
 export function ArticleCard({
@@ -27,6 +30,8 @@ export function ArticleCard({
   authorSlug,
   issueNumber,
   publishedAt,
+  category,
+  readerHref,
 }: ArticleCardProps) {
   return (
     <article className="border-b border-line py-5 last:border-b-0">
@@ -59,6 +64,22 @@ export function ArticleCard({
           <>
             <span aria-hidden>·</span>
             <span>{formatDate(publishedAt)}</span>
+          </>
+        )}
+        {category && (
+          <>
+            <span aria-hidden>·</span>
+            <Link href={`/magazine?kategori=${encodeURIComponent(category)}`} className="hover:text-ink">
+              {category}
+            </Link>
+          </>
+        )}
+        {readerHref && (
+          <>
+            <span aria-hidden>·</span>
+            <Link href={readerHref} className="hover:text-ink">
+              Dergide oku
+            </Link>
           </>
         )}
       </p>

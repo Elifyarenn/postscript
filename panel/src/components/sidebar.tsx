@@ -160,7 +160,7 @@ function SidebarFrame({
   return (
     <>
       <Link href="/" className="block px-5 pt-5 pb-4">
-        <span className="font-serif text-xl tracking-tight text-paper">postscript</span>
+        <span className="font-serif text-xl tracking-tight text-paper">PostScript</span>
         <span className="mt-0.5 block text-[10px] tracking-[0.25em] text-paper/60 uppercase">
           {area}
         </span>

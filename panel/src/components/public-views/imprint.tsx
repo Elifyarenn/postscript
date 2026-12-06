@@ -50,7 +50,7 @@ export async function ImprintView({ isAdmin }: { isAdmin: boolean }) {
       </dl>
 
       <p>
-        Postscript Dergisi kâr amacı gütmeyen bir e-dergidir. Ortaklardan her biri ortaklık adına
+        PostScript Dergisi kâr amacı gütmeyen bir e-dergidir. Ortaklardan her biri ortaklık adına
         tek başına temsile yetkilidir. Dergiye ilişkin her konuda yukarıdaki e-posta adresi
         kullanılabilir.
       </p>

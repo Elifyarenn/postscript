@@ -427,6 +427,16 @@ de dergiyi okuyucuyla aynı ekrandan okur. Sayfalar public read model'leri
 veriyi görür; ikisi de yazarın e-postasını, gerçek adını veya doğum tarihini
 göstermez.
 
+Yazılar web'de (D-401): her yazı `/magazine/articles/:slug` adresinde sayısı,
+kategorisi, mahlası ve okuyucudaki başlangıç sayfasına bağlantıyla durur. Bağ
+`issue_pages.article_id`'dir; admin `/editor/issues`'taki "Web yazıları" ile
+eşleştirir (içindekiler başlığı = yazı başlığı), boş metin katmanını yazının
+metniyle doldurur, yayına hazırları şimdi yayımlar ya da günde bir yazı olarak
+zamanlar (günlük çalışma yayımlar; canlıda `CRON_SECRET` gerekir). Arama, kategori
+listeleri, son yazılar, `/rss.xml`, "Rastgele Oku" (`/api/rastgele`, `/rastgele`)
+ve oturumsuz okurun Topluluk karşılaması (`/topluluk`) aynı public read model'leri
+kullanır.
+
 Malikâne oyunu (`/oyun`, D-263, D-266) şimdilik kapalı önizlemedir ve kaydırılmayan
 tek bir dergi sayfası olarak açılır (uzun metin sayfa çevrilerek okunur): yalnızca admin ve
 `src/lib/auth/rbac.ts`'teki `MANOR_GAME_PREVIEW_EMAILS` listesindeki doğrulanmış

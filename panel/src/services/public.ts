@@ -8,13 +8,13 @@
 import { profileHref } from "@/lib/profile-link";
 import { safeExternalUrl } from "@/lib/issue-hotspots";
 import "server-only";
-import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { articles, issuePages, issues, media, rightsGrants, users } from "@/db/schema";
 import { gone, notFound } from "@/lib/errors";
-import { renderMarkdown } from "@/lib/markdown";
+import { markdownToPlainText, renderMarkdown } from "@/lib/markdown";
 import { containsPattern } from "@/lib/search";
 
 /** The reading screen's search box and category links (D-112). */
@@ -58,6 +58,46 @@ const outsideAdminOnlyIssue = or(isNull(articles.issueId), eq(issues.adminOnly, 
 
 /** Shown when an article has a byline we are not allowed to fill in. */
 const ANONYMOUS_BYLINE = "İsimsiz";
+
+/** Where an article starts in its issue's reader, and that page's picture (D-401). */
+export type StartPage = { href: string; pageId: string; mediaId: string | null };
+
+/**
+ * The first page linked to each article, in an issue anyone may open. An
+ * article whose issue is closed, or that no page carries, has none: its web
+ * page then simply offers no "read in the magazine" link.
+ */
+async function startPagesFor(articleIds: string[]): Promise<Map<string, StartPage>> {
+  const found = new Map<string, StartPage>();
+  if (articleIds.length === 0) return found;
+  const rows = await db
+    .select({
+      articleId: issuePages.articleId,
+      pageId: issuePages.id,
+      mediaId: issuePages.imageMediaId,
+      issueNumber: issues.number,
+    })
+    .from(issuePages)
+    .innerJoin(issues, eq(issuePages.issueId, issues.id))
+    .where(
+      and(
+        inArray(issuePages.articleId, articleIds),
+        eq(issues.status, "published"),
+        eq(issues.adminOnly, false),
+        isNull(issues.deletedAt),
+      ),
+    )
+    .orderBy(asc(issuePages.position));
+  for (const row of rows) {
+    if (!row.articleId || found.has(row.articleId)) continue;
+    found.set(row.articleId, {
+      href: `/magazine/issues/${row.issueNumber}/oku?s=${row.pageId}`,
+      pageId: row.pageId,
+      mediaId: row.mediaId,
+    });
+  }
+  return found;
+}
 
 /**
  * Join condition for the signed rights grant of an article. The partial unique
@@ -213,6 +253,7 @@ export async function getPublishedIssue(number: number) {
 export async function getPublicArticle(slug: string) {
   const rows = await db
     .select({
+      id: articles.id,
       title: articles.title,
       slug: articles.slug,
       summary: articles.summary,
@@ -223,6 +264,7 @@ export async function getPublicArticle(slug: string) {
       publishedAt: articles.publishedAt,
       updatedAt: articles.updatedAt,
       issueNumber: issues.number,
+      issueTitle: issues.title,
       issueAdminOnly: issues.adminOnly,
       penName: users.penName,
       displayName: users.displayName,
@@ -245,10 +287,15 @@ export async function getPublicArticle(slug: string) {
   // The same answer a missing article gives, so nothing is confirmed to exist
   if (row.issueAdminOnly) throw notFound("Yazı bulunamadı.");
 
+  const reader = (await startPagesFor([row.id])).get(row.id) ?? null;
+
   return {
     title: row.title,
     slug: row.slug,
     summary: row.summary,
+    // The page of the issue the article starts on, when readers can open it (D-401)
+    reader,
+    issueTitle: row.issueTitle,
     html: await renderMarkdown(row.bodyMarkdown),
     // Empty string when the author gave no sources (D-380)
     referencesHtml: await renderMarkdown(row.referencesMarkdown),
@@ -334,11 +381,21 @@ export async function listRecentArticles(limit = 20, rawFilter: unknown = {}) {
   if (filter.category) conditions.push(eq(articles.category, filter.category));
   if (filter.query) {
     const pattern = containsPattern(filter.query);
-    conditions.push(or(ilike(articles.title, pattern), ilike(articles.summary, pattern))!);
+    // The words a reader remembers: the title, the text, the area or the pen name (D-401)
+    conditions.push(
+      or(
+        ilike(articles.title, pattern),
+        ilike(articles.summary, pattern),
+        ilike(articles.bodyMarkdown, pattern),
+        ilike(articles.category, pattern),
+        ilike(users.penName, pattern),
+      )!,
+    );
   }
 
   const rows = await db
     .select({
+      id: articles.id,
       title: articles.title,
       slug: articles.slug,
       summary: articles.summary,
@@ -358,13 +415,136 @@ export async function listRecentArticles(limit = 20, rawFilter: unknown = {}) {
     .orderBy(desc(articles.publishedAt))
     .limit(limit);
 
+  const starts = await startPagesFor(rows.map((row) => row.id));
+
   // The byline is resolved here, so `display_name` never leaves this module
-  return rows.map(({ penName, displayName, bylineChoice, ...rest }) => ({
+  return rows.map(({ id, penName, displayName, bylineChoice, ...rest }) => ({
     ...rest,
+    readerHref: starts.get(id)?.href ?? null,
     authorName: displayName
       ? publicByline({ penName, displayName, bylineChoice })
       : null,
   }));
+}
+
+/**
+ * A published article at random, for "Rastgele Oku" (D-401), sent to the page
+ * of the magazine it starts on, or to its web page when no page carries it.
+ * `exclude` holds the slugs this reader was just given; they are skipped while
+ * anything else is left, so a second press does not repeat the first.
+ */
+export async function pickRandomArticle(
+  exclude: readonly string[] = [],
+  random: () => number = Math.random,
+): Promise<{ slug: string; href: string } | null> {
+  const rows = await db
+    .select({ id: articles.id, slug: articles.slug })
+    .from(articles)
+    .leftJoin(issues, eq(articles.issueId, issues.id))
+    .where(and(eq(articles.status, "published"), isNull(articles.deletedAt), outsideAdminOnlyIssue));
+  if (rows.length === 0) return null;
+
+  const skipped = new Set(exclude);
+  const fresh = rows.filter((row) => !skipped.has(row.slug));
+  // Everything was seen: start over, but still not the very last one
+  const last = exclude[exclude.length - 1];
+  const pool = fresh.length > 0 ? fresh : rows.length > 1 ? rows.filter((row) => row.slug !== last) : rows;
+  const chosen = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]!;
+
+  const start = (await startPagesFor([chosen.id])).get(chosen.id);
+  return { slug: chosen.slug, href: start?.href ?? `/magazine/articles/${chosen.slug}` };
+}
+
+/** The published articles of one issue, in the order their pages run: the front page's picks from the newest issue (D-401). */
+export async function listIssueArticleSelection(issueNumber: number, limit = 6) {
+  const rows = await db
+    .select({
+      id: articles.id,
+      title: articles.title,
+      slug: articles.slug,
+      category: articles.category,
+      orderInIssue: articles.orderInIssue,
+      penName: users.penName,
+      displayName: users.displayName,
+      bylineChoice: rightsGrants.bylineChoice,
+    })
+    .from(articles)
+    .innerJoin(issues, eq(articles.issueId, issues.id))
+    .leftJoin(users, eq(articles.authorId, users.id))
+    .leftJoin(rightsGrants, signedGrantFor(articles.id))
+    .where(
+      and(
+        eq(issues.number, issueNumber),
+        eq(issues.status, "published"),
+        eq(issues.adminOnly, false),
+        isNull(issues.deletedAt),
+        eq(articles.status, "published"),
+        isNull(articles.deletedAt),
+      ),
+    );
+
+  const starts = await startPagesFor(rows.map((row) => row.id));
+  const positions = await pagePositions([...starts.values()].map((start) => start.pageId));
+  const rank = (row: (typeof rows)[number]) => {
+    const start = starts.get(row.id);
+    return start ? (positions.get(start.pageId) ?? 0) : 10_000 + (row.orderInIssue ?? 0);
+  };
+
+  return rows
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, limit)
+    .map(({ id, penName, displayName, bylineChoice, orderInIssue: _order, ...rest }) => ({
+      ...rest,
+      readerHref: starts.get(id)?.href ?? null,
+      authorName: displayName ? publicByline({ penName, displayName, bylineChoice }) : null,
+    }));
+}
+
+async function pagePositions(pageIds: string[]): Promise<Map<string, number>> {
+  if (pageIds.length === 0) return new Map();
+  const rows = await db
+    .select({ id: issuePages.id, position: issuePages.position })
+    .from(issuePages)
+    .where(inArray(issuePages.id, pageIds));
+  return new Map(rows.map((row) => [row.id, row.position]));
+}
+
+/** The newest published articles for the RSS feed (D-401), each with a short plain-text excerpt. */
+export async function listFeedArticles(limit = 30) {
+  const rows = await db
+    .select({
+      title: articles.title,
+      slug: articles.slug,
+      summary: articles.summary,
+      bodyMarkdown: articles.bodyMarkdown,
+      category: articles.category,
+      publishedAt: articles.publishedAt,
+      issueNumber: issues.number,
+      penName: users.penName,
+      displayName: users.displayName,
+      bylineChoice: rightsGrants.bylineChoice,
+    })
+    .from(articles)
+    .leftJoin(users, eq(articles.authorId, users.id))
+    .leftJoin(issues, eq(articles.issueId, issues.id))
+    .leftJoin(rightsGrants, signedGrantFor(articles.id))
+    .where(and(eq(articles.status, "published"), isNull(articles.deletedAt), outsideAdminOnlyIssue))
+    .orderBy(desc(articles.publishedAt))
+    .limit(limit);
+
+  return rows.map(({ bodyMarkdown, penName, displayName, bylineChoice, ...rest }) => ({
+    ...rest,
+    excerpt: rest.summary ?? excerptOf(bodyMarkdown),
+    authorName: displayName ? publicByline({ penName, displayName, bylineChoice }) : null,
+  }));
+}
+
+/** About 280 characters of the text, cut at a word. */
+export function excerptOf(markdown: string, length = 280): string {
+  const text = markdownToPlainText(markdown).replace(/\s+/g, " ").trim();
+  if (text.length <= length) return text;
+  const cut = text.slice(0, length);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), length - 40)).trimEnd()}…`;
 }
 
 /**

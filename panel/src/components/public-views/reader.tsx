@@ -94,7 +94,9 @@ export async function ReaderView({
               title: page.article.title,
               slug: page.article.slug,
               authorName: page.article.authorName,
-              bodyHtml: page.article.body ? await renderMarkdown(page.article.body) : null,
+              // A designed page is its picture; the linked article's words reach it as
+              // the text layer, so they are not sent a second time (D-401)
+              bodyHtml: page.article.body && !page.imageUrl ? await renderMarkdown(page.article.body) : null,
             }
           : null,
         // Block pictures follow the page picture: the guarded route, or the public copy (D-353)

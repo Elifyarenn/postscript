@@ -39,7 +39,9 @@ export function pageCacheTag(pageId: string): string {
 /** The headers of a picture everyone may see: kept by the browser and the CDN, tagged for purging. */
 export function publicPictureHeaders(issueId: string, pageId: string): Record<string, string> {
   return {
-    "cache-control": `public, max-age=${PUBLIC_PICTURE_SECONDS}`,
+    // `immutable`: the bytes under a media id never change, so a reload within
+    // the hour does not ask again whether they did (D-401)
+    "cache-control": `public, max-age=${PUBLIC_PICTURE_SECONDS}, immutable`,
     "vercel-cdn-cache-control": `max-age=${CDN_PICTURE_SECONDS}`,
     "vercel-cache-tag": `${issueCacheTag(issueId)},${pageCacheTag(pageId)}`,
   };

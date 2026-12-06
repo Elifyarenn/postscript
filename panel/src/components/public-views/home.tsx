@@ -3,10 +3,7 @@ import { env } from "@/lib/env";
 import { getSiteSettings } from "@/services/site-settings";
 import { SiteJsonLd } from "@/components/site-json-ld";
 import { issueExtrasFor } from "@/lib/issue-extras";
-import { listPublishedIssues } from "@/services/public";
-import { getActiveIssue } from "@/services/active-issue";
-import { pickBannerIssue } from "@/lib/home-issue";
-import { issueHasPages } from "@/services/issue-pages";
+import { listIssueArticleSelection, listPublishedIssues, listRecentArticles } from "@/services/public";
 import { listWriterAreasWithQuota } from "@/services/writer-areas";
 import { HomePage, type HomeIssue } from "@/components/homepage";
 import { SiteShell } from "@/components/site-shell";
@@ -15,9 +12,9 @@ import { SiteShell } from "@/components/site-shell";
 const FIRST_ISSUE: HomeIssue = {
   number: 1,
   published: false,
-  title: "Obsession",
+  title: "OBSESSION",
   titleLang: "en",
-  theme: "Bırakamadıklarımız",
+  theme: null,
   href: "/magazine",
 };
 
@@ -26,26 +23,27 @@ const FIRST_ISSUE: HomeIssue = {
  * cached copy every visitor without a session is served (D-351).
  */
 export async function HomeView({ user }: { user: SessionUser | null }) {
-  const [issues, areas, settings, active] = await Promise.all([
+  const [issues, areas, settings, recent] = await Promise.all([
     listPublishedIssues(),
     listWriterAreasWithQuota(),
     getSiteSettings(),
-    getActiveIssue(),
+    listRecentArticles(6),
   ]);
 
-  // The issue being made is announced on the banner while it is not out yet;
-  // once it is published the newest issue takes the banner back (D-390)
-  const banner = pickBannerIssue(issues[0], active, active ? await issueHasPages(active.id) : false);
-  const issue: HomeIssue = banner
+  // Only an issue readers can open is ever on the banner: an issue in the
+  // making is not announced or previewed here (D-401, replacing D-390)
+  const newest = issues[0];
+  const issue: HomeIssue = newest
     ? {
-        number: banner.issue.number,
-        published: !banner.upcoming,
-        title: banner.issue.title,
-        titleLang: issueExtrasFor(banner.issue.number)?.titleLang,
-        theme: banner.issue.theme,
-        href: `/magazine/issues/${banner.issue.number}`,
+        number: newest.number,
+        published: true,
+        title: newest.title,
+        titleLang: issueExtrasFor(newest.number)?.titleLang,
+        theme: newest.theme,
+        href: `/magazine/issues/${newest.number}`,
       }
     : FIRST_ISSUE;
+  const selection = newest ? await listIssueArticleSelection(newest.number, 6) : [];
 
   return (
     <SiteShell user={user} bleed>
@@ -56,6 +54,17 @@ export async function HomeView({ user }: { user: SessionUser | null }) {
         extras={issueExtrasFor(issue.number)}
         // Banned accounts get no member menu either (SiteShell), so no player
         member={Boolean(user && !user.isBanned)}
+        recent={recent}
+        selection={selection}
+        archive={issues.map((row) => ({
+          number: row.number,
+          title: row.title,
+          publishedAt: row.publishedAt,
+          coverUrl:
+            row.coverPageId && row.coverPageMediaId
+              ? `/api/issue-pages/${row.coverPageId}/media/${row.coverPageMediaId}?w=720`
+              : null,
+        }))}
       />
     </SiteShell>
   );

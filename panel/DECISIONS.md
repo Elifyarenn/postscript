@@ -15588,3 +15588,93 @@ sayfaları var ve 1. sayfa kapaktır (okuyucu sayıyı onunla açar).
 
 **Doğrulama:** `issue-blurb.test.ts`: ilk sayfası görselli sayı kapak bilgisini alır, yalnızca
 2. sayfası olan sayı almaz. Migration yok.
+
+## D-401 — Yazılar web'de: sayfa bağı, toplu yayın, günde bir zamanlama, ana sayfa, Rastgele Oku, RSS
+
+Ürün sahibi yeni okur raporundaki sorunların giderilmesini istedi: birinci sayının
+yazıları web'de yayımlansın, ikinci sayıdan itibaren günde bir yazı çıkabilsin, her
+yazının adresi, kategorisi, yazarı, sayısı ve okuyucudaki başlangıç sayfası olsun,
+kategori/arama/son yazılar çalışsın, okuyucu korunarak yüklemesi iyileşsin, ana sayfa
+düzenlensin, Topluluk oturumsuz okura açıklansın, RSS olsun. Üçüncü sayı, gelecek sayı
+teması veya tarihi hakkında herkese açık hiçbir şey eklenmeyecek; e-posta bülteni ve
+bildirim sistemine dokunulmayacak.
+
+**Yazı ↔ sayfa bağı.** Yeni kolon yok: `issue_pages.article_id` zaten "bu sayfa bu
+yazıyı taşır" demekti. Bağ, sayfanın içindekiler başlığı ile yazının başlığı
+karşılaştırılarak kurulur (`src/lib/issue-article-links.ts`, saf). İkisini farklı
+kişiler yazdığı için büyük/küçük harf (Türkçe İ/ı, İngilizce I'nın ı'ya düşmesi), tırnak
+türü ve sondaki nokta farklı olabiliyor; karşılaştırma bunları atar, kelimeleri değil.
+Yalnızca yayın yolundaki yazılar bağlanır (arşivlenmiş kopya ve taslak bağlanmaz); aynı
+başlıklı iki canlı yazı varsa hiçbiri bağlanmaz, raporlanır. Elle bağlanmış sayfaya ve
+elle yazılmış metin katmanına dokunulmaz. Canlıda ön kontrol (yalnızca okuma): Sayı 2'nin
+30 yazısının hepsi, Sayı 1'in yayına hazır yazılarından 30'u sayfasını buluyor;
+Sayı 1'in "Takıntıdan Dönüşen Stil: Streetwear", "PARFÜM: BİR TAKINTININ KOKUSU" ve
+"SKINCARE: Cilt bakımı mı, cilt takıntısı mı" yazılarının sayıda sayfası yok — web'de
+yayımlanır, okuyucu bağlantısı olmaz.
+
+**Metin katmanı.** Bağlanan tasarım sayfasının `transcript`'i boşsa yazının başlığı ve
+düz metni (`markdownToPlainText`) yazılır: Sayı 2'nin 61 sayfasında metin katmanı yoktu.
+Kategori kapakları, çizim sayfaları, kapak ve oyun sayfası gibi yazı taşımayan sayfalar
+boş kalır; onlar için özgün metin yok, uydurulmadı. Okuyucu, tasarım sayfasına bağlı
+yazının gövdesini artık ayrıca göndermez (metin katmanında zaten var; okuyucu HTML'ini
+şişirirdi).
+
+**Toplu yayın ve günde bir zamanlama** (`src/services/issue-articles.ts`, admin, yalnızca
+yayımlanmış ve örnek olmayan sayı). `/editor/issues`'ta sayı kartında "Web yazıları":
+eşleştir; yayına hazırların hepsini şimdi yayımla; günde bir yazı olarak zamanla (ilk
+gün seçilir, sayfa sırasıyla her güne bir yazı, başka yazı zamanlanmış günler atlanır,
+saat Türkiye gece yarısı). Her durum değişikliği `transitionArticle`'dan geçer: yayın
+kapıları aynen yerinde, kapının durdurduğu yazı kapının kendi cümlesiyle raporlanır ve
+olduğu gibi kalır. Zamanlanmış yazıyı mevcut günlük çalışma (`publish_scheduled`,
+03:00 UTC) yayımlar; yeni bir mekanizma yazılmadı. Yayımlanmamış bir sayının yazıları
+toplu işlemle çıkarılamaz (409): bir sayı okura açılmadan yazıları önden çıkmasın.
+
+**Canlıda eksik (kodla kapanmaz):** Vercel'de `CRON_SECRET` tanımlı değil (2026-12-06
+isim listesi). `/api/cron/daily` bu yüzden 401 alır ve zamanlanmış yazılar hiç
+yayımlanmaz. Günde bir yazı ancak ürün sahibi bu değişkeni (≥32 karakter) ekledikten
+sonra çalışır.
+
+**Okur tarafı.** Yazı sayfası: sayı adı, kategori bağlantısı, "Dergide bu sayfadan oku"
+ve paylaşım görseli olarak yazının ilk dergi sayfası (`?w=1280`). Liste kartları kategori
+ve "Dergide oku" taşır. Arama başlık, özet, metin, kategori ve mahlasta arar. `/magazine`
+kategoriyle açılınca kendi başlığını ve kanonik adresini alır, arama sonucu
+indekslenmez; kategoriler site haritasında. RSS `/rss.xml` (son 30 yazı, mahlas, 15 dk
+CDN), her kamu sayfası `alternate` ile gösterir.
+
+**Rastgele Oku.** `/api/rastgele?haric=` yayımlanmış yazılardan seçer ve okuyucudaki
+başlangıç sayfasına (sayfası yoksa yazı sayfasına) gönderir. Düğme son 5 seçimi
+yalnızca sekmenin belleğinde tutar ve hariç gönderir; hepsi görüldüyse en sonuncusu
+yine hariç. localStorage bile kullanılmadı, KVKK metni değişmez. JavaScript'siz okur
+`/rastgele` ile aynı seçimi (hariçsiz) alır.
+
+**Ana sayfa.** D-390'ın "hazırlanan sayıyı duyuran bant" kuralı kaldırıldı: bant yalnızca
+yayımlanmış en yeni sayıyı gösterir. Üçüncü sayı sayfaları yüklenir yüklenmez kendiliğinden
+herkese duyurulurdu. (`lib/home-issue.ts` ve testi silindi.) Sıra: son sayı bandı,
+kategori şeridi, son yazılar, Rastgele Oku, kısa tanıtım (Hakkında ve site açıklamasındaki
+mevcut cümleler), sayı arşivi, mevcut sayının seçkisi (sayfa sırasıyla yayımlanmış
+yazıları) ve varsa sayının film/kitap kartları ile çalma listesi. Görsel dil mevcut
+sınıflar ve renklerle.
+
+**Okuyucu.** Yerleşim ve mobil düzen değişmedi. Görsel gelene kadar sayfada halka ve
+"Sayfa yükleniyor…" yazısı var. Gösterilen sayfa `fetchpriority=high`, öndekiler `low`.
+Sayfalar art arda çevrilirken (350 ms durmadan) komşu sayfaların görselleri ve önden
+yükleme beklenir; eskiden basılı tutulan ok tuşu her ara sayfanın görselini isteyip
+hedefi kuyruğun sonuna atıyordu. Kamu görsellerinin tarayıcı başlığına `immutable`
+eklendi (bir saat sınırı aynı; medya kimliği altındaki baytlar değişmez, yenilemede
+yeniden sorulmaz). Asıl hız kazancı olan kamu kovası (`S3_PUBLIC_BUCKET`,
+`PUBLIC_MEDIA_URL`, D-353) canlıda kapalı; açmak ürün sahibinin altyapı işi.
+
+**Topluluk.** Menüdeki "Topluluk" `/topluluk`'a gider: oturumsuz okura topluluğun ne
+olduğunu (var olan bölümler) ve katılma/giriş düğmelerini anlatır, üyeyi `/social`'a
+yönlendirir. `/social`'ın kendi koruması değişmedi.
+
+**Metinler.** "İlk sayı yolda" ve "Ayda iki sayı" kaldırıldı. Marka adı arayüzde
+PostScript (büyük harfli tasarımlarda `lang="en"` ile, Türkçe büyük harf "POSTSCRİPT"
+yapmasın). Sayı temaları OBSESSION ve GOTHIC: kodda yalnızca malikâne oyununun etiketi
+ve yayımlanmamış sayı yedeği değişti; sayıların kendi adları `issues` satırında, panelden
+değiştirilir (veri işlemi). Teması adıyla aynı sayı adını bir kez söyler.
+
+**Doğrulama:** `issue-article-links.test.ts` (eşleştirme, Türkçe harfler, günler),
+`issue-articles.test.ts` (bağ ve metin katmanı, yetki, yayımlanmamış sayı, kapı
+raporu, okuyucu bağlantısı, arama, rastgele seçim, RSS), `site.test.ts`,
+`picture-cache.test.ts`. Migration yok.

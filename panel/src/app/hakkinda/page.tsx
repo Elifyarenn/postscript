@@ -6,7 +6,7 @@ import { AboutView, parseSection } from "@/components/public-views/about";
 export const metadata = pageMetadata({
   title: "Hakkında",
   description:
-    "Postscript, hayalperestler, aşırı düşünenler, maceracılar ve meraklı zihinler için oluşturulmuş dijital bir dergi topluluğu. Hikâyemiz, yazarlarımız ve editörlerimiz.",
+    "PostScript, hayalperestler, aşırı düşünenler, maceracılar ve meraklı zihinler için oluşturulmuş dijital bir dergi topluluğu. Hikâyemiz, yazarlarımız ve editörlerimiz.",
   path: "/hakkinda",
 });
 

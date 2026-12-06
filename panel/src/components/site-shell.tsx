@@ -31,7 +31,7 @@ import "@/app/site.css";
 const MAGAZINE_LINKS = [
   { href: "/magazine/issues", label: "sayılar" },
   { href: "/magazine", label: "son yazılar" },
-  { href: "/social", label: "topluluk" },
+  { href: "/topluluk", label: "topluluk" },
   { href: "/hakkinda", label: "hakkında" },
   { href: "/iletisim", label: "iletişim" },
 ] as const;

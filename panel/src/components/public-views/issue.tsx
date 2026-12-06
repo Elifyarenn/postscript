@@ -75,7 +75,10 @@ export async function IssueView({
 
   const subtitle = [
     `Sayı ${formatIssueNumber(reader.issue.number)}`,
-    reader.issue.theme,
+    // An issue whose theme is its name says it once, in the title (D-401)
+    reader.issue.theme?.trim().toLocaleLowerCase("tr") === reader.issue.title.trim().toLocaleLowerCase("tr")
+      ? null
+      : reader.issue.theme,
     reader.issue.publishedAt && formatDate(reader.issue.publishedAt),
     // How many times it was read; no number before anyone has (D-344)
     views ? `${views.toLocaleString("tr-TR")} görüntülenme` : null,

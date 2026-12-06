@@ -22,6 +22,12 @@ import {
 } from "@/services/articles";
 import { createIssue, reorderArticles, setIssueStatus, updateIssue } from "@/services/issues";
 import { queueIssuePublishedMail } from "@/services/issue-published-mail";
+import {
+  linkIssueArticles,
+  publishIssueArticlesNow,
+  scheduleIssueArticlesDaily,
+  type PublishReport,
+} from "@/services/issue-articles";
 import { attachMediaToArticle, detachMediaFromArticle, updateMediaLicense, uploadMedia } from "@/services/media";
 import {
   createAnnouncement,
@@ -336,6 +342,56 @@ export async function queueIssuePublishedMailAction(
           ? `Duyuru e-postası ${queued} kişi için kuyruğa alındı; gönderim arka planda sürüyor (Yönetim → E-posta).`
           : `${queued} yeni kişi için kuyruğa alındı; ${recipients - queued} kişiye daha önce gönderilmişti.`,
     };
+  });
+}
+
+/** What a bulk run did, in one line plus the articles a guard stopped (D-401). */
+function publishSummary(report: PublishReport, verb: string): string {
+  const head = `${report.done.length} yazı ${verb}.`;
+  if (report.refused.length === 0) return head;
+  const reasons = report.refused.map((row) => `${row.title}: ${row.reason}`).join(" · ");
+  return `${head} ${report.refused.length} yazı alınamadı — ${reasons}`;
+}
+
+export async function linkIssueArticlesAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("admin");
+    const report = await linkIssueArticles({ ...user }, text(formData, "issueId"), await requestMetadata());
+    revalidatePath("/editor/issues");
+    const notes = [
+      report.unmatched.length ? `Sayfası bulunamayan: ${report.unmatched.join(", ")}.` : "",
+      report.ambiguous.length ? `Aynı başlıklı birden çok yazı: ${report.ambiguous.join(", ")}.` : "",
+    ].filter(Boolean);
+    return {
+      success: [`${report.linked} sayfa yazısına bağlandı, ${report.transcripts} sayfaya metin katmanı eklendi.`, ...notes].join(" "),
+    };
+  });
+}
+
+export async function publishIssueArticlesAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("admin");
+    const report = await publishIssueArticlesNow({ ...user }, text(formData, "issueId"), await requestMetadata());
+    revalidatePath("/editor/issues");
+    return { success: publishSummary(report, "yayımlandı") };
+  });
+}
+
+export async function scheduleIssueArticlesAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("admin");
+    const report = await scheduleIssueArticlesDaily(
+      { ...user },
+      text(formData, "issueId"),
+      text(formData, "firstDay"),
+      await requestMetadata(),
+    );
+    revalidatePath("/editor/issues");
+    const range = report.done.length ? ` (${report.done[0]!.day} – ${report.done[report.done.length - 1]!.day})` : "";
+    return { success: publishSummary(report, `günde bir olarak zamanlandı${range}`) };
   });
 }
 

@@ -24,6 +24,52 @@ import { IssueCardRail } from "./issue-card-rail";
 import { SpotifyPlayer } from "./spotify-player";
 import { CategoryCard } from "./category-card";
 import { CollageCredit, Sparkle } from "./site-ui";
+import { RandomReadButton } from "./random-read-button";
+import { formatDate } from "@/lib/utils";
+
+/** An article as the front page lists it (D-401). */
+export type HomeArticle = {
+  title: string;
+  slug: string;
+  category: string | null;
+  authorName: string | null;
+  readerHref: string | null;
+};
+
+/** A published issue in the front page's archive (D-401). */
+export type HomeArchiveIssue = {
+  number: number;
+  title: string;
+  publishedAt: Date | null;
+  coverUrl: string | null;
+};
+
+function HomeArticleList({ items, label }: { items: HomeArticle[]; label: string }) {
+  return (
+    <ul className="home-articles" aria-label={label}>
+      {items.map((item) => (
+        <li key={item.slug} className="home-article">
+          {item.category && (
+            <Link href={`/magazine?kategori=${encodeURIComponent(item.category)}`} className="home-article-kicker" lang={areaNameLang(item.category)}>
+              {item.category}
+            </Link>
+          )}
+          <h3 className="home-article-title">
+            <Link href={`/magazine/articles/${item.slug}`}>{item.title}</Link>
+          </h3>
+          <p className="home-article-meta">
+            {item.authorName && <span>{item.authorName}</span>}
+            {item.readerHref && (
+              <Link href={item.readerHref} className="home-article-read">
+                Dergide oku
+              </Link>
+            )}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 const CARD_IMAGES: Record<IssueCardImage, StaticImageData> = {
   "black-swan": movieBlackSwan,
@@ -55,6 +101,9 @@ export function HomePage({
   areas,
   extras,
   member,
+  recent,
+  selection,
+  archive,
 }: {
   issue: HomeIssue;
   /** Active writing area names, in the admin's order. */
@@ -62,6 +111,12 @@ export function HomePage({
   extras: IssueExtras | null;
   /** A signed-in member, who accepted the privacy notice on joining. */
   member: boolean;
+  /** The newest published web articles. */
+  recent: HomeArticle[];
+  /** Published articles of the issue on the banner, in page order. */
+  selection: HomeArticle[];
+  /** Every published issue, newest first. */
+  archive: HomeArchiveIssue[];
 }) {
   const playlistEmbed = extras?.playlist ? spotifyEmbedUrl(extras.playlist.spotifyUrl) : null;
   const cards = extras?.cards ?? [];
@@ -161,6 +216,96 @@ export function HomePage({
           </ul>
         )}
       </section>
+
+      <section className="home-section" aria-labelledby="home-recent-title">
+        <div className="site-section-head">
+          <h2 id="home-recent-title" className="site-caps-title fit-line">
+            Son yazılar
+          </h2>
+          <Link href="/magazine" className="site-more">
+            Tümünü gör <ArrowRight aria-hidden />
+          </Link>
+        </div>
+        {recent.length === 0 ? (
+          <p className="home-empty">Web yazıları yakında burada; sayıları şimdiden okuyabilirsiniz.</p>
+        ) : (
+          <HomeArticleList items={recent} label="Son yayımlanan yazılar" />
+        )}
+      </section>
+
+      {recent.length > 0 && (
+        <section className="home-section home-random" aria-labelledby="home-random-title">
+          <Sparkle className="home-random-star" />
+          <div>
+            <h2 id="home-random-title" className="home-random-title">
+              Ne okuyacağına karar veremedin mi?
+            </h2>
+            <p>Yayımlanmış yazılardan birini seçelim; dergide başladığı sayfada açılsın.</p>
+          </div>
+          <RandomReadButton className="site-outline-button home-random-button" />
+        </section>
+      )}
+
+      <section className="home-section home-about" aria-labelledby="home-about-title">
+        <h2 id="home-about-title" className="site-caps-title fit-line">
+          <span lang="en">PostScript</span> nedir?
+        </h2>
+        <p>
+          <span lang="en">PostScript</span>, hayalperestler, aşırı düşünenler, maceracılar ve meraklı zihinler için
+          oluşturulmuş dijital bir dergi topluluğudur. Edebiyat, psikoloji ve kültür üzerine yazılar yayımlayan, kâr
+          amacı gütmeyen Türkçe bir e-dergiyiz.
+        </p>
+        <Link href="/hakkinda" className="site-more">
+          Hakkımızda <ArrowRight aria-hidden />
+        </Link>
+      </section>
+
+      {archive.length > 0 && (
+        <section className="home-section" aria-labelledby="home-archive-title">
+          <div className="site-section-head">
+            <h2 id="home-archive-title" className="site-caps-title fit-line">
+              Sayı arşivi
+            </h2>
+            <Link href="/magazine/issues" className="site-more">
+              Tüm sayılar <ArrowRight aria-hidden />
+            </Link>
+          </div>
+          <ul className="home-archive">
+            {archive.map((row) => (
+              <li key={row.number}>
+                <Link href={`/magazine/issues/${row.number}`} className="home-archive-item">
+                  <span className={row.coverUrl ? "issue-cover has-image" : "issue-cover"}>
+                    {row.coverUrl ? (
+                      // The issue's first page, the cover the reader opens on (D-400)
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={row.coverUrl} alt="" loading="lazy" decoding="async" />
+                    ) : (
+                      <span>{formatIssueNumber(row.number)}</span>
+                    )}
+                  </span>
+                  <span className="home-archive-number">Sayı {formatIssueNumber(row.number)}</span>
+                  <span className="home-archive-title">{row.title}</span>
+                  {row.publishedAt && <span className="home-archive-date">{formatDate(row.publishedAt)}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {selection.length > 0 && (
+        <section className="home-section" aria-labelledby="home-selection-title">
+          <div className="site-section-head">
+            <h2 id="home-selection-title" className="site-caps-title fit-line">
+              Sayı {formatIssueNumber(issue.number)} seçkisi
+            </h2>
+            <Link href={issue.href} className="site-more">
+              Sayıya git <ArrowRight aria-hidden />
+            </Link>
+          </div>
+          <HomeArticleList items={selection} label={`Sayı ${formatIssueNumber(issue.number)} yazıları`} />
+        </section>
+      )}
 
       {hasExtras && (
         // The design keeps the playlist still at the right while the issue's cards slide

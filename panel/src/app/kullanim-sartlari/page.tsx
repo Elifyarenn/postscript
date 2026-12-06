@@ -31,7 +31,7 @@ export default async function TermsPage() {
       <h2>1. Kapsam</h2>
 
       <p>
-        Bu şartlar, Postscript Dergisi&rsquo;nin internet sitesini kullanan herkes için geçerlidir.
+        Bu şartlar, PostScript Dergisi&rsquo;nin internet sitesini kullanan herkes için geçerlidir.
         Siteye kayıt olarak veya kayıtlı hesabınızla giriş yaparak bu şartları kabul etmiş
         olursunuz. Derginin tanıtıcı bilgileri ve iletişim adresi{" "}
         <Link href="/kunye" className="text-accent underline">
