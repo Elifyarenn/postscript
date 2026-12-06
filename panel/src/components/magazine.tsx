@@ -55,7 +55,7 @@ export function ArticleCard({
           ))}
         {typeof issueNumber === "number" && (
           <>
-            <span aria-hidden>·</span>
+            {author && <span aria-hidden>·</span>}
             <Link href={`/magazine/issues/${issueNumber}`} className="hover:text-ink">
               Sayı {issueNumber}
             </Link>
