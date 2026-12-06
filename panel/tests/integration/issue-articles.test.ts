@@ -194,22 +194,22 @@ describe("the public side", () => {
     expect(await listRecentArticles(10, { query: "köpek" })).toEqual([]);
   });
 
-  it("picks at random, skipping what the tab was just given", async () => {
-    const { admin, issue, articlePage } = await issueWithPages();
+  it("picks at random among articles a magazine page carries, skipping what the tab was just given", async () => {
+    const { admin, issue, opener, articlePage } = await issueWithPages();
+    await db.update(issuePages).set({ tocTitle: "Web'e özel yazı" }).where(eq(issuePages.id, opener.id));
     const coraline = await article(issue.id, "Duvarların Ardında Öteki Dünya: Coraline", { status: "published" });
     const other = await article(issue.id, "Web'e özel yazı", { status: "published" });
-    await article(issue.id, "Taslak", { status: "ready_for_publishing" });
+    const pageless = await article(issue.id, "Sayfası olmayan yazı", { status: "published" });
     await linkIssueArticles(admin, issue.id, noMeta);
 
-    const skipOther = await pickRandomArticle([other.slug]);
-    expect(skipOther).toEqual({ slug: coraline.slug, href: `/magazine/issues/2/oku?s=${articlePage.id}` });
-
-    // An article no page carries opens as its web page
-    const skipCoraline = await pickRandomArticle([coraline.slug]);
-    expect(skipCoraline).toEqual({ slug: other.slug, href: `/magazine/articles/${other.slug}` });
-
-    // Both seen: start over, but never the very last one again
+    expect(await pickRandomArticle([other.slug])).toEqual({
+      slug: coraline.slug,
+      href: `/magazine/issues/2/oku?s=${articlePage.id}`,
+    });
+    expect((await pickRandomArticle([coraline.slug]))!.slug).toBe(other.slug);
+    // Both seen: start over, but never the very last one again; the pageless one never comes up
     expect((await pickRandomArticle([coraline.slug, other.slug]))!.slug).toBe(coraline.slug);
+    expect((await pickRandomArticle([coraline.slug, other.slug, pageless.slug]))!.slug).not.toBe(pageless.slug);
   });
 
   it("lists published articles in the feed, pen names only", async () => {

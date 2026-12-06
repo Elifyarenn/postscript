@@ -1382,6 +1382,9 @@ export const articles = pgTable(
     referencesMarkdown: text("references_markdown").notNull().default(""),
 
     authorId: uuid("author_id").references(() => users.id, { onDelete: "restrict" }),
+    // The member profile an admin shows a published article on (D-402); separate
+    // from the author, so the byline never changes with it
+    profileUserId: uuid("profile_user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
 
     // `subcategory` ("alt köşe") and `tags` were dropped in D-082
     category: text("category"),

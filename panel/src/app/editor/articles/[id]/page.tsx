@@ -18,6 +18,7 @@ import {
 import { listIssues } from "@/services/issues";
 import { findLiveApproval } from "@/services/rights";
 import { listArticleHistory } from "@/services/article-history";
+import { articleProfileOf } from "@/services/article-profiles";
 import { isArticleWithoutTopic } from "@/services/topics";
 import { allMediaLicensed } from "@/services/media";
 import { readCsrfToken } from "@/lib/csrf";
@@ -45,6 +46,7 @@ import { StatusPanel } from "./status-panel";
 import { ArticleHistoryCard } from "@/components/article-history";
 import {
   addCommentAction,
+  assignArticleProfileAction,
   assignReviewEditorAction,
   resolveCommentAction,
   setPlagiarismAction,
@@ -82,6 +84,7 @@ export default async function EditorArticleDetailPage({
   // Sending the article to another editor (D-376): the admin's and the main editor's
   const reassigns = canReassignReviewEditor(actor, await getEditorAssignment(actor.id));
   const reviewEditors = reassigns ? await listReviewEditors(actor) : [];
+  const profileHandle = isAdmin ? await articleProfileOf(article.id) : null;
   const [reviewEditor] = article.reviewEditorId
     ? await db.select({ displayName: users.displayName }).from(users).where(eq(users.id, article.reviewEditorId)).limit(1)
     : [];
@@ -181,6 +184,40 @@ export default async function EditorArticleDetailPage({
             targets={targets}
           />
         </Card>
+
+        {isAdmin && (
+          <Card>
+            <h2 className="mb-1 font-serif text-lg">Profil ataması</h2>
+            <p className="mb-4 text-sm text-muted">
+              {profileHandle
+                ? `Yayımlanınca @${profileHandle} profilinde görünür. Yazar künyesi değişmez.`
+                : "Bir üye profiline atanmamış. Yazar künyesi değişmez; atama yayını engellemez."}
+            </p>
+            <div className="flex flex-wrap items-end gap-3">
+              <PanelForm
+                action={assignArticleProfileAction}
+                csrfToken={csrfToken}
+                submitLabel={profileHandle ? "Atamayı değiştir" : "Profile ata"}
+                submitVariant="secondary"
+              >
+                <>
+                  <input type="hidden" name="articleId" value={article.id} />
+                  <Field label="Üyenin kullanıcı adı" htmlFor="profileUsername">
+                    <Input id="profileUsername" name="username" defaultValue={profileHandle ?? ""} placeholder="kullaniciadi" required />
+                  </Field>
+                </>
+              </PanelForm>
+              {profileHandle && (
+                <ActionButton
+                  action={assignArticleProfileAction}
+                  csrfToken={csrfToken}
+                  label="Atamayı kaldır"
+                  fields={{ articleId: article.id, username: "" }}
+                />
+              )}
+            </div>
+          </Card>
+        )}
 
         {(reviewEditor || reassigns) && (
           <Card>

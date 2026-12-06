@@ -2313,6 +2313,28 @@ html[data-playlist-open] .ps-site .topbar-note {
   text-decoration: underline;
 }
 
+/* A member's magazine articles (D-402): title, then category and issue */
+.ps-site .aside-articles li + li {
+  margin-top: 0.7rem;
+}
+
+.ps-site .aside-article-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ps-site .aside-article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.7rem;
+  color: var(--site-wine);
+  font-size: 0.9rem;
+}
+
+.ps-site .aside-articles a:hover {
+  text-decoration: underline;
+}
+
 .ps-site .aside-count {
   color: var(--site-wine);
 }

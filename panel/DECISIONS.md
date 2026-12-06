@@ -15678,3 +15678,31 @@ değiştirilir (veri işlemi). Teması adıyla aynı sayı adını bir kez söyl
 `issue-articles.test.ts` (bağ ve metin katmanı, yetki, yayımlanmamış sayı, kapı
 raporu, okuyucu bağlantısı, arama, rastgele seçim, RSS), `site.test.ts`,
 `picture-cache.test.ts`. Migration yok.
+
+## D-402 — Yazının gösterildiği üye profili elle atanır; Rastgele Oku yalnızca dergi sayfası olan yazılardan
+
+Ürün sahibi, yönetim panelinden yazıların kullanıcı profillerine elle atanmasını,
+atamanın değiştirilip kaldırılabilmesini istedi; otomatik eşleştirme yok, yazar
+künyesi korunacak, atanmamış yazının yayını engellenmeyecek.
+
+- `articles.profile_user_id` (migration 0076, boş olabilir, üye silinirse boşalır).
+  `author_id`'den ayrı: künye, yazar sayfası, izin ve yayın kapıları `author_id`'yi
+  okumaya devam eder; atama hiçbir yayın kontrolüne girmez.
+- Admin, `/editor/articles/:id`'deki "Profil ataması" kartında üyenin kullanıcı adını
+  yazarak atar ya da değiştirir, "Atamayı kaldır" ile siler (`assignArticleProfile`,
+  yalnızca admin, her değişiklik `audit_log`'a önce/sonra ile yazılır). Kullanıcı adı
+  büyük/küçük harf ve baştaki @ gözetmeden aranır; silinmiş hesap seçilemez.
+- Üye profilinin (`/social/u/:username`) yan sütununda "Dergideki yazıları":
+  o profile atanmış **yayımlanmış** yazılar başlık, kategori ve sayıyla. Profil
+  sayfası zaten oturum ister; yeni bir kamu yüzeyi açılmadı, e-posta/gerçek ad yok.
+- Rastgele Oku havuzu (D-401) yalnızca okuyucuda başlangıç sayfası olan yayımlanmış
+  yazılar: düğme her zaman dergi okuyucusunu açar. Sayfası olmayan yazı web'de
+  yayımlı kalır, rastgele seçime girmez.
+- Zamanlanmış yayın altyapısı (D-401) kodda kalır ama kullanılmadı: iki sayının yazıları
+  toplu yayımlandı. `CRON_SECRET` ürün sahibinin kararıyla ertelendi.
+- Sayı adları: 1 → OBSESSION (tema "Bırakamadıklarımız" alt başlık olarak kaldı),
+  2 → GOTHIC (ad ve tema). Veri işlemi, panelden.
+
+**Doğrulama:** `article-profiles.test.ts` (ata/değiştir/kaldır, künye değişmez, denetim
+kaydı, yalnızca yayımlanmış yazı listelenir, yalnızca admin, bilinmeyen kullanıcı adı),
+`issue-articles.test.ts` (sayfasız yazı rastgele seçime girmez).

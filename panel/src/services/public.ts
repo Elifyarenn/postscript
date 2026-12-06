@@ -437,11 +437,14 @@ export async function pickRandomArticle(
   exclude: readonly string[] = [],
   random: () => number = Math.random,
 ): Promise<{ slug: string; href: string } | null> {
-  const rows = await db
+  const published = await db
     .select({ id: articles.id, slug: articles.slug })
     .from(articles)
     .leftJoin(issues, eq(articles.issueId, issues.id))
     .where(and(eq(articles.status, "published"), isNull(articles.deletedAt), outsideAdminOnlyIssue));
+  // Only articles a magazine page carries: the button opens the reader (D-402)
+  const starts = await startPagesFor(published.map((row) => row.id));
+  const rows = published.filter((row) => starts.has(row.id));
   if (rows.length === 0) return null;
 
   const skipped = new Set(exclude);
@@ -451,8 +454,7 @@ export async function pickRandomArticle(
   const pool = fresh.length > 0 ? fresh : rows.length > 1 ? rows.filter((row) => row.slug !== last) : rows;
   const chosen = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]!;
 
-  const start = (await startPagesFor([chosen.id])).get(chosen.id);
-  return { slug: chosen.slug, href: start?.href ?? `/magazine/articles/${chosen.slug}` };
+  return { slug: chosen.slug, href: starts.get(chosen.id)!.href };
 }
 
 /** The published articles of one issue, in the order their pages run: the front page's picks from the newest issue (D-401). */

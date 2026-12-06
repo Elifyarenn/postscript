@@ -34,6 +34,7 @@ import {
   publishAnnouncement,
 } from "@/services/announcements";
 import { sendApprovalReminders } from "@/services/rights";
+import { assignArticleProfile } from "@/services/article-profiles";
 import { editorDecideApplication } from "@/services/writer-applications";
 import { requestMetadata, requireRole } from "@/lib/auth/session";
 import { assertCsrfFromForm } from "@/lib/csrf";
@@ -741,5 +742,22 @@ export async function assignReviewEditorAction(
     revalidatePath(`/editor/articles/${articleId}`);
     revalidatePath("/editor/articles");
     return { success: editorId ? "Yazı seçtiğiniz editöre gönderildi." : "Yazı kategori editörüne geri verildi." };
+  });
+}
+
+/** Shows a published article on a member's profile, or clears it (D-402). Admins only. */
+export async function assignArticleProfileAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("admin");
+
+    const articleId = text(formData, "articleId");
+    const result = await assignArticleProfile({ ...user }, articleId, optionalText(formData, "username"), await requestMetadata());
+
+    revalidatePath(`/editor/articles/${articleId}`);
+    return { success: result.username ? `Yazı @${result.username} profiline atandı.` : "Profil ataması kaldırıldı." };
   });
 }
