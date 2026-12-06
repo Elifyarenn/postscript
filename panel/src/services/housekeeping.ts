@@ -23,7 +23,6 @@ import { processMailQueue, pruneMailJobs } from "@/services/mail-queue";
 import { announceOpenedIssueWindows } from "@/services/issue-mail";
 import { verifySignedContractFiles } from "@/services/contract-integrity";
 import { reconcileAllPublicMedia } from "@/services/public-issue-media";
-import { sendApprovalReminders } from "@/services/rights";
 import { anonymiseUser } from "@/services/users";
 
 const DAY_MS = 86_400_000;
@@ -108,7 +107,6 @@ export type HousekeepingTask = {
 /** Everything the daily run does, in order. Publishing goes first so readers wait least. */
 export const DAILY_TASKS: readonly HousekeepingTask[] = [
   { name: "publish_scheduled", run: async (now) => (await publishScheduledArticles(now)).length },
-  { name: "approval_reminders", run: sendApprovalReminders },
   { name: "process_deletions", run: processDueDeletions },
   { name: "purge_unverified", run: purgeUnverifiedAccounts },
   { name: "prune_traffic", run: pruneTrafficLogs },

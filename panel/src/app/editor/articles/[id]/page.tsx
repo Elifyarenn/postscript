@@ -16,7 +16,6 @@ import {
   listReviewEditors,
 } from "@/services/articles";
 import { listIssues } from "@/services/issues";
-import { findLiveApproval } from "@/services/rights";
 import { listArticleHistory } from "@/services/article-history";
 import { articleProfileOf } from "@/services/article-profiles";
 import { isArticleWithoutTopic } from "@/services/topics";
@@ -91,9 +90,8 @@ export default async function EditorArticleDetailPage({
 
   // The media card is gone from this page (D-080), but the licence check stays:
   // media attached earlier still blocks publishing until it is licensed.
-  const [grant, versions, comments, issues, writers, licensed, history] =
+  const [versions, comments, issues, writers, licensed, history] =
     await Promise.all([
-      findLiveApproval(article.id),
       listArticleVersions(actor, article.id),
       listComments(actor, article.id),
       isAdmin
@@ -160,18 +158,6 @@ export default async function EditorArticleDetailPage({
             <div className="mb-4">
               <Alert tone="warning">
                 Bağlı görsellerden birinin lisans bilgisi eksik. Bu makale yayına alınamaz.
-              </Alert>
-            </div>
-          )}
-
-          {grant && (
-            <div className="mb-4">
-              <Alert tone={grant.status === "signed" ? "success" : "warning"}>
-                Eser Onayı: <strong>{grant.status}</strong>
-                {grant.signedAt && ` · onay: ${formatDateTime(grant.signedAt)}`}
-                {grant.bylineChoice &&
-                  ` · yayın adı: ${grant.bylineChoice === "pen_name" ? "mahlas" : "gerçek ad"}`}
-                {grant.declinedReason && ` · ret gerekçesi: ${grant.declinedReason}`}
               </Alert>
             </div>
           )}
@@ -369,7 +355,7 @@ export default async function EditorArticleDetailPage({
                 <Field
                   label="Değişikliğin türü"
                   htmlFor="changeKind"
-                  hint="İçerik değişikliği yazarın onayını iptal eder ve yeni Eser Onayı ister (Sözleşme m. 6.3)."
+                  hint="Sürüm geçmişinde türüyle birlikte kaydedilir."
                 >
                   <Select id="changeKind" name="changeKind" defaultValue="correction">
                     <option value="correction">

@@ -9,7 +9,6 @@ import {
   renderAgreementForWriter,
 } from "@/services/agreements";
 import { listOwnSignedContracts, MAX_SIGNED_CONTRACT_MB, VERIFIED_MESSAGE } from "@/services/signed-contracts";
-import { listUncoveredSubmissions } from "@/services/rights";
 import { listOwnContributorDocuments } from "@/services/contributor-documents";
 import { listOwnLicenceAcceptances } from "@/services/licence-acceptances";
 import { AcceptedLicencesCard } from "@/components/licence-acceptances";
@@ -21,7 +20,7 @@ import { formatDateTime } from "@/lib/utils";
 import { Alert, Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 import { PanelForm } from "@/components/form";
 import { SignedContractHistory, SignedContractUploadForm } from "@/components/signed-contract";
-import { confirmUncoveredSubmissionsAction, uploadSignedContractAction } from "../actions";
+import { uploadSignedContractAction } from "../actions";
 
 export const metadata = { title: "Sözleşmem" };
 
@@ -77,7 +76,6 @@ export default async function WriterAgreementPage() {
   }
 
   // Only worth asking about once the contract is in place
-  const uncovered = verified ? await listUncoveredSubmissions({ ...user }) : [];
 
   return (
     <>
@@ -183,38 +181,6 @@ export default async function WriterAgreementPage() {
                 </li>
               ))}
             </ul>
-          </Card>
-        )}
-
-        {uncovered.length > 0 && (
-          <Card>
-            <h2 className="mb-1 font-serif text-lg">
-              Sözleşmeden önce gönderdiğiniz yazılar ({uncovered.length})
-            </h2>
-            <p className="mb-4 text-sm text-muted">
-              Bu yazıları sözleşmeniz doğrulanmadan önce göndermiştiniz, bu yüzden yayın izni beyanı
-              kapsamında değiller. Sözleşmenizin doğrulanması bunları kendiliğinden kapsamaz. Aşağıdaki
-              listeyi okuyup tek seferde teyit edebilirsiniz; teyit ettiğinizde her yazı için o yazının o
-              anki metniyle ayrı bir izin kaydı oluşur.
-            </p>
-            <ul className="mb-4 divide-y divide-line text-sm">
-              {uncovered.map((item) => (
-                <li key={item.id} className="flex flex-wrap items-center gap-3 py-2">
-                  <Link href={`/writer/articles/${item.id}`} className="text-accent underline">
-                    {item.title}
-                  </Link>
-                  <StatusBadge status={item.status} />
-                  {item.version !== null && <span className="text-xs text-muted">sürüm {item.version}</span>}
-                </li>
-              ))}
-            </ul>
-            <PanelForm
-              action={confirmUncoveredSubmissionsAction}
-              csrfToken={csrfToken}
-              submitLabel={`${uncovered.length} yazı için izin beyanını teyit et`}
-            >
-              <input type="hidden" name="confirm" value="evet" />
-            </PanelForm>
           </Card>
         )}
       </div>

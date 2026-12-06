@@ -16,11 +16,6 @@ export const MAIL_SAMPLES: Record<string, Record<string, unknown>[]> = {
   applicationContractReady: [{ displayName: "Ada", url: "https://example.com/writer-application/contract" }],
   newAgreementVersion: [{ displayName: "Ada", version: 3, url: "https://example.com/writer/agreement" }],
   agreementAccepted: [{ displayName: "Ada", version: 2 }],
-  rightsGrantPending: [
-    { displayName: "Ada", articleTitle: "Kış & \"Sessizlik\"", url: "https://example.com/writer/approvals/1" },
-  ],
-  rightsGrantReminder: [{ displayName: "Ada", articleTitle: "Kış", url: "https://example.com/writer/approvals/1" }],
-  rightsGrantSigned: [{ displayName: "Ada", articleTitle: "Kış" }],
   licenceAccepted: [
     { displayName: "Ada", workTitle: "Kış", formId: "0f6c5d2e-1111-4222-8333-944455556666", url: "https://example.com/writer/agreement" },
   ],

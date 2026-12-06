@@ -59,24 +59,6 @@
       "text": "Merhaba Ada,\n\nYazar sözleşmesinin 2. sürümünü onayladınız. Onayladığınız metnin tam kopyası PDF olarak bu iletiye eklendi; kayıtlarınız için saklayın.\n\nYazar sayfalarınız açıldı.\n\n—\npostscript\nBu ileti otomatik olarak gönderildi."
     }
   ],
-  "rightsGrantPending": [
-    {
-      "subject": "postscript · Eser Onayı bekliyor: Kış & \"Sessizlik\"",
-      "text": "Merhaba Ada,\n\n\"Kış & \"Sessizlik\"\" başlıklı yazınız yayına kabul edildi ve Eser Onayınızı bekliyor. Onay ekranında eserin metin özetini ve sözleşme sürümünü görecek, adınızın nasıl görüneceğini seçeceksiniz:\nhttps://example.com/writer/approvals/1\n\nOnay verilmeden eser hiçbir mecrada yayımlanmaz (Sözleşme m. 5.4).\n\n—\npostscript\nBu ileti otomatik olarak gönderildi."
-    }
-  ],
-  "rightsGrantReminder": [
-    {
-      "subject": "postscript · Hatırlatma: Kış için Eser Onayı",
-      "text": "Merhaba Ada,\n\n\"Kış\" başlıklı yazınız hâlâ Eser Onayınızı bekliyor:\nhttps://example.com/writer/approvals/1\n\n—\npostscript\nBu ileti otomatik olarak gönderildi."
-    }
-  ],
-  "rightsGrantSigned": [
-    {
-      "subject": "postscript · Eser Onayı kaydedildi: Kış",
-      "text": "Merhaba Ada,\n\n\"Kış\" başlıklı eseriniz için ruhsat onayı verdiniz. Onay kaydının PDF kopyası bu iletiye eklendi; kayıtlarınız için saklayın.\n\n—\npostscript\nBu ileti otomatik olarak gönderildi."
-    }
-  ],
   "articleStatusChanged": [
     {
       "subject": "postscript · \"Kış\" — revizyon istendi",

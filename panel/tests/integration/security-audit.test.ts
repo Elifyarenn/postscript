@@ -34,7 +34,6 @@ import {
   updateArticle,
   updateArticleAsWriter,
 } from "@/services/articles";
-import { articleHash, findLiveApproval } from "@/services/rights";
 import { changeRole, updateProfile } from "@/services/users";
 import { deleteOwnPost } from "@/services/posts";
 import { getPublicAuthor } from "@/services/public";
@@ -306,95 +305,6 @@ describe("verifying the signed contract", () => {
     await accept(writer);
 
     expect((await reloadUser(writer.id)).writerStatus).toBe("active");
-  });
-});
-
-/* ------------------------------------------------------------------ */
-/* An approval always names the text and the author it covers         */
-/* ------------------------------------------------------------------ */
-
-describe("work approvals follow the text and the author", () => {
-  async function chain() {
-    const admin = await createUser({ role: "admin" });
-    await publishContract(actorOf(admin));
-    const writer = await createUser({ role: "writer", writerStatus: "active" });
-    await db.update(users).set({ writerArea: "Sanat & Edebiyat" }).where(eq(users.id, writer.id));
-    const author = await reloadUser(writer.id);
-    await acceptCurrentContract(author);
-
-    const draft = await createArticleAsWriter(
-      actorOf(author),
-      { issueId: await testIssueId(), title: "Onay Zinciri", bodyMarkdown: "İlk gövde.", category: "Sanat & Edebiyat" },
-      noMeta,
-    );
-    await transitionArticle(actorOf(author), draft.id, "in_review", noMeta, await acceptedLicence(actorOf(author), draft.id));
-    return { admin: actorOf(admin), author, draftId: draft.id };
-  }
-
-  it("drops the author's declaration when they rewrite the body", async () => {
-    const { admin, author, draftId } = await chain();
-    expect((await findLiveApproval(draftId))?.status).toBe("signed");
-
-    await transitionArticle(admin, draftId, "revision_requested", noMeta, { note: "Kısaltın." });
-    await updateArticleAsWriter(
-      actorOf(author),
-      draftId,
-      { title: "Onay Zinciri", bodyMarkdown: "Yeni gövde.", category: "Sanat & Edebiyat" },
-      noMeta,
-    );
-
-    // The old declaration named "İlk gövde."; it must not travel on
-    expect(await findLiveApproval(draftId)).toBeNull();
-
-    // Moved on by the reviewers without a resubmit: acceptance asks the author again
-    await transitionArticle(admin, draftId, "in_review", noMeta, await acceptedLicence(admin, draftId));
-    await transitionArticle(admin, draftId, "pending_admin_approval", noMeta, {});
-    await transitionArticle(admin, draftId, "ready_for_publishing", noMeta, {});
-    await transitionArticle(admin, draftId, "accepted", noMeta, {});
-
-    const live = await findLiveApproval(draftId);
-    expect(live?.status).toBe("pending");
-    expect(live?.formTextHash).toBe(articleHash("Yeni gövde."));
-  });
-
-  it("reopens the approval for the new author when an editor changes the author", async () => {
-    const { admin, draftId } = await chain();
-    const other = await createUser({ role: "writer", writerStatus: "active" });
-
-    await updateArticle(admin, draftId, { title: "Onay Zinciri", authorId: other.id }, noMeta);
-
-    const live = await findLiveApproval(draftId);
-    expect(live?.status).toBe("pending");
-    expect(live?.grantorId).toBe(other.id);
-  });
-
-  it("refuses an author change or a content change on a published work before writing anything", async () => {
-    const { admin, author, draftId } = await chain();
-    await db
-      .update(articles)
-      .set({ status: "published", publishedAt: new Date() })
-      .where(eq(articles.id, draftId));
-    const other = await createUser({ role: "writer", writerStatus: "active" });
-
-    const authorError = await captureError(
-      updateArticle(admin, draftId, { title: "Onay Zinciri", authorId: other.id }, noMeta),
-    );
-    expect(authorError?.status).toBe(409);
-
-    const bodyError = await captureError(
-      updateArticle(
-        admin,
-        draftId,
-        { title: "Onay Zinciri", bodyMarkdown: "Sessizce değişen gövde.", changeKind: "content_change" },
-        noMeta,
-      ),
-    );
-    expect(bodyError?.status).toBe(409);
-
-    // The refusal used to come after the write; the page on the site had changed
-    const [row] = await db.select().from(articles).where(eq(articles.id, draftId));
-    expect(row!.authorId).toBe(author.id);
-    expect(row!.bodyMarkdown).toBe("İlk gövde.");
   });
 });
 

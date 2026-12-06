@@ -16,7 +16,7 @@ export const MAIN_EDITOR_GUIDE: PanelGuide = {
         EDITOR_ROLES,
         {
           kind: "p",
-          text: "Ana editör tek kişidir ve bütün kategorileri görür. Kategori editörünün yapabildiği her şeyi bütün alanlarda (editörü atanmamış alanlar dahil) yapabilirsiniz; ayrıca ikinci onay ve aşağıdaki sayfalar yalnızca sizdedir. Sayılar, duyurular, Eser Onayı takibi, yazar başvuruları ve çizimler yönetimin işidir.",
+          text: "Ana editör tek kişidir ve bütün kategorileri görür. Kategori editörünün yapabildiği her şeyi bütün alanlarda (editörü atanmamış alanlar dahil) yapabilirsiniz; ayrıca ikinci onay ve aşağıdaki sayfalar yalnızca sizdedir. Sayılar, duyurular, yazar başvuruları ve çizimler yönetimin işidir.",
         },
       ],
     },

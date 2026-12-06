@@ -281,12 +281,12 @@ export const ADMIN_GUIDE: PanelGuide = {
         },
         {
           kind: "p",
-          text: "Sistem bir yazının planlanmasını ya da yayımlanmasını aşağıdaki üç koşul sağlanmadan kabul etmez:",
+          text: "Sistem bir yazının planlanmasını ya da yayımlanmasını bağlı görsellerin lisansı girilmeden kabul etmez:",
         },
         {
           kind: "flow",
-          steps: ["Yazarın o metin için yayın izni var", "Metin izin verilen metinle aynı (ya da fark kayıtlı düzeltme)", "Bağlı her görselin lisans türü girilmiş", "Yayına Al / Hemen Yayınla"],
-          caption: "Biri eksikse sistem işlemi reddeder ve nedenini yazar; metin farklıysa yazardan yeni Eser Onayı alınmalıdır.",
+          steps: ["Bağlı her görselin lisans türü girilmiş", "Yayına Al / Hemen Yayınla"],
+          caption: "Eksikse sistem işlemi reddeder ve nedenini yazar. Yazarın onayı imzalı yazar sözleşmesinden gelir; yazı başına ayrı form yoktur.",
         },
         {
           kind: "p",
@@ -361,17 +361,6 @@ export const ADMIN_GUIDE: PanelGuide = {
         {
           kind: "p",
           text: "Bir yazara, kendi alanı olmayan bir alanı yalnızca bir sayı için verir. Sayıyı seçin, **Yazar** ve **Alan**ı belirleyip **Geçici alanı ver ve e-posta gönder**e basın. **Geri al** alanı kaldırır; açılmış konu ve yazılar yerinde kalır. Yayımlanmış sayı için verilemez. Yöneticiler de seçilebilir.",
-        },
-      ],
-    },
-    {
-      id: "eser-onayi",
-      title: "Eser Onayı takibi",
-      href: "/editor/approvals",
-      blocks: [
-        {
-          kind: "p",
-          text: "Yazarın onayı olmadan hiçbir eser yayımlanamaz. **Bekleyen onaylar** tablosu seçili sayıda onay bekleyen eserleri, açılış tarihini (gecikmişse \"gecikmiş\") ve son hatırlatmayı gösterir. **Hatırlatma gönder**, üç günden uzun süredir bekleyen ve son üç günde hatırlatılmamış onaylara e-posta gönderir. Hatırlatmalar ayrıca kendiliğinden de gider.",
         },
       ],
     },

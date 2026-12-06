@@ -130,11 +130,6 @@ export function canReadArticle(actor: Actor, article: { authorId: string | null 
   return article.authorId === actor.id;
 }
 
-/** Only the writer named on a rights grant may sign or decline it. */
-export function canSignRightsGrant(actor: Actor, grant: { grantorId: string }): boolean {
-  return canAccessRestrictedWriterPages(actor) && grant.grantorId === actor.id;
-}
-
 /* ------------------------------------------------------------------ */
 /* Writer applications                                                 */
 /* ------------------------------------------------------------------ */

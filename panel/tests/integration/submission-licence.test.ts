@@ -22,12 +22,6 @@ import {
   transitionArticle,
   updateArticleAsWriter,
 } from "@/services/articles";
-import {
-  articleHash,
-  confirmUncoveredSubmissions,
-  findLiveApproval,
-  listUncoveredSubmissions,
-} from "@/services/rights";
 import { MemoryMailAdapter, setMailAdapter } from "@/lib/mail/transport";
 import { MemoryStorageAdapter, setStorageAdapter } from "@/lib/storage";
 import { isAppError } from "@/lib/errors";
@@ -108,33 +102,7 @@ async function draftOf(writerActor: Actor, title: string, body = "İlk gövde.")
   );
 }
 
-describe("the licence declared by submitting", () => {
-  it("records the work's text, version, contract version, writer and time", async () => {
-    const { writerActor, writer } = await scenario();
-    const draft = await draftOf(writerActor, "Gönderim Beyanı");
-
-    // Writing and saving a draft is not a declaration
-    expect(await findLiveApproval(draft.id)).toBeNull();
-    await updateArticleAsWriter(
-      writerActor,
-      draft.id,
-      { title: "Gönderim Beyanı", bodyMarkdown: "Son gövde.", category: "Sanat & Edebiyat" },
-      noMeta,
-    );
-    expect(await findLiveApproval(draft.id)).toBeNull();
-
-    await transitionArticle(writerActor, draft.id, "in_review", noMeta, await acceptedLicence(writerActor, draft.id));
-
-    const grant = await findLiveApproval(draft.id);
-    expect(grant?.status).toBe("signed");
-    expect(grant?.grantorId).toBe(writer.id);
-    expect(grant?.acceptedBodyMarkdown).toBe("Son gövde.");
-    expect(grant?.formTextHash).toBe(articleHash("Son gövde."));
-    expect(grant?.acceptedVersion).not.toBeNull();
-    expect(grant?.agreementVersionId).not.toBeNull();
-    expect(grant?.signedAt).toBeInstanceOf(Date);
-  });
-
+describe("submitting and publishing on the author contract (D-403)", () => {
   it("refuses the submit until the contract has been accepted", async () => {
     const { writerActor } = await scenario({ accept: false });
     const draft = await draftOf(writerActor, "Sözleşmesiz");
@@ -147,78 +115,6 @@ describe("the licence declared by submitting", () => {
 
     const [row] = await db.select().from(articles).where(eq(articles.id, draft.id));
     expect(row!.status).toBe("draft");
-    expect(await findLiveApproval(draft.id)).toBeNull();
-  });
-
-  it("asks no contract of an admin writing their own article, but records the declaration (D-305)", async () => {
-    const { adminActor } = await scenario({ accept: false });
-    expect(await hasAcceptedCurrentAgreement(adminActor.id)).toBe(false);
-    const draft = await draftOf(adminActor, "Kurucunun Yazısı");
-
-    const sent = await transitionArticle(adminActor, draft.id, "in_review", noMeta, await acceptedLicence(adminActor, draft.id));
-    expect(sent.status).toBe("in_review");
-    const grant = await findLiveApproval(draft.id);
-    expect(grant?.status).toBe("signed");
-    expect(grant?.grantorId).toBe(adminActor.id);
-  });
-
-  it("does not treat an editor's transition as the writer's declaration", async () => {
-    const { adminActor, writer } = await scenario();
-
-    const article = await createArticle(
-      adminActor,
-      { issueId: await testIssueId(), title: "Editörün Gönderdiği", bodyMarkdown: "Gövde.", authorId: writer.id },
-      noMeta,
-    );
-    await transitionArticle(adminActor, article.id, "in_review", noMeta, await acceptedLicence(adminActor, article.id));
-
-    expect(await findLiveApproval(article.id)).toBeNull();
-  });
-
-  it("supersedes the previous declaration when the writer resubmits", async () => {
-    const { adminActor, writerActor } = await scenario();
-    const draft = await draftOf(writerActor, "Yeniden Gönderim");
-
-    await transitionArticle(writerActor, draft.id, "in_review", noMeta, await acceptedLicence(writerActor, draft.id));
-    const first = await findLiveApproval(draft.id);
-
-    await transitionArticle(adminActor, draft.id, "revision_requested", noMeta, {
-      note: "Girişi kısaltın.",
-    });
-    await updateArticleAsWriter(
-      writerActor,
-      draft.id,
-      { title: "Yeniden Gönderim", bodyMarkdown: "İkinci gövde.", category: "Sanat & Edebiyat" },
-      noMeta,
-    );
-    await transitionArticle(writerActor, draft.id, "in_review", noMeta, await acceptedLicence(writerActor, draft.id));
-
-    const second = await findLiveApproval(draft.id);
-    expect(second!.id).not.toBe(first!.id);
-    expect(second!.acceptedBodyMarkdown).toBe("İkinci gövde.");
-
-    // The first one stays as history rather than being rewritten
-    const [old] = await db.select().from(rightsGrants).where(eq(rightsGrants.id, first!.id));
-    expect(old!.status).toBe("revoked");
-    expect(old!.acceptedBodyMarkdown).toBe("İlk gövde.");
-  });
-
-  it("carries the work through to scheduling without a second approval step", async () => {
-    const { adminActor, writerActor } = await scenario();
-    const draft = await draftOf(writerActor, "Zincir");
-
-    await transitionArticle(writerActor, draft.id, "in_review", noMeta, await acceptedLicence(writerActor, draft.id));
-    await transitionArticle(adminActor, draft.id, "pending_admin_approval", noMeta, {});
-    await transitionArticle(adminActor, draft.id, "ready_for_publishing", noMeta, {});
-    const accepted = await transitionArticle(adminActor, draft.id, "accepted", noMeta, {});
-
-    expect(accepted.status).toBe("awaiting_rights");
-    expect((await findLiveApproval(draft.id))?.status).toBe("signed");
-
-    const scheduled = await transitionArticle(adminActor, draft.id, "scheduled", noMeta, {
-      scheduledAt: new Date(Date.now() + 86_400_000),
-    });
-    expect(scheduled.status).toBe("scheduled");
   });
 
   it("lets the admin publish or schedule straight from the queue (D-397)", async () => {
@@ -287,61 +183,6 @@ describe("a new contract version", () => {
   });
 });
 
-describe("works submitted before the contract was accepted", () => {
-  it("lists them, leaves drafts out, and confirms each one separately", async () => {
-    const { adminActor, writer } = await scenario({ accept: false });
-    const writerActor = actorOf({ ...writer, writerStatus: "active" }) as Actor;
-
-    // Submitted by an editor while no acceptance existed, so nothing covers them
-    const first = await createArticle(
-      adminActor,
-      { issueId: await testIssueId(), title: "Eski Bir", bodyMarkdown: "Bir.", authorId: writer.id },
-      noMeta,
-    );
-    const second = await createArticle(
-      adminActor,
-      { issueId: await testIssueId(), title: "Eski İki", bodyMarkdown: "İki.", authorId: writer.id },
-      noMeta,
-    );
-    await transitionArticle(adminActor, first.id, "in_review", noMeta, await acceptedLicence(adminActor, first.id));
-    await transitionArticle(adminActor, second.id, "in_review", noMeta, await acceptedLicence(adminActor, second.id));
-    const stillDraft = await draftOf(writerActor, "Taslak Kalan");
-
-    // Accepting the contract on its own covers none of them
-    await acceptCurrentContract(writer);
-    expect(await findLiveApproval(first.id)).toBeNull();
-
-    const uncovered = await listUncoveredSubmissions(writerActor);
-    expect(uncovered.map((row) => row.title)).toEqual(["Eski Bir", "Eski İki"]);
-    expect(uncovered.map((row) => row.id)).not.toContain(stillDraft.id);
-
-    expect(await confirmUncoveredSubmissions(writerActor, noMeta)).toBe(2);
-
-    const firstGrant = await findLiveApproval(first.id);
-    const secondGrant = await findLiveApproval(second.id);
-    expect(firstGrant?.status).toBe("signed");
-    expect(firstGrant?.acceptedBodyMarkdown).toBe("Bir.");
-    expect(secondGrant?.acceptedBodyMarkdown).toBe("İki.");
-    expect(await listUncoveredSubmissions(writerActor)).toEqual([]);
-  });
-
-  it("refuses the bulk confirmation before the contract is accepted", async () => {
-    const { adminActor, writer } = await scenario({ accept: false });
-    const article = await createArticle(
-      adminActor,
-      { issueId: await testIssueId(), title: "Teyitsiz", bodyMarkdown: "Gövde.", authorId: writer.id },
-      noMeta,
-    );
-    await transitionArticle(adminActor, article.id, "in_review", noMeta, await acceptedLicence(adminActor, article.id));
-
-    const error = await captureError(
-      confirmUncoveredSubmissions(actorOf({ ...writer, writerStatus: "active" }), noMeta),
-    );
-    expect(error?.status).toBe(409);
-    expect(await findLiveApproval(article.id)).toBeNull();
-  });
-});
-
 describe("submitting from the edit form (D-360)", () => {
   it("saves the text on screen and declares that text, not the last stored one", async () => {
     const { writerActor } = await scenario();
@@ -359,9 +200,6 @@ describe("submitting from the edit form (D-360)", () => {
 
     expect(sent.status).toBe("in_review");
     expect(sent.bodyMarkdown).toBe("Ekrandaki gövde.");
-    const grant = await findLiveApproval(draft.id);
-    expect(grant?.acceptedBodyMarkdown).toBe("Ekrandaki gövde.");
-    expect(grant?.formTextHash).toBe(articleHash("Ekrandaki gövde."));
   });
 
   it("keeps the saved text when the submission itself is refused", async () => {
@@ -386,7 +224,6 @@ describe("submitting from the edit form (D-360)", () => {
     expect(row!.bodyMarkdown).toBe("Yeni yazılan gövde.");
     const versions = await db.select().from(articleVersions).where(eq(articleVersions.articleId, draft.id));
     expect(versions.some((version) => version.bodyMarkdown === "Yeni yazılan gövde.")).toBe(true);
-    expect(await findLiveApproval(draft.id)).toBeNull();
   });
 
   it("sends nothing when the save is refused", async () => {
@@ -407,6 +244,5 @@ describe("submitting from the edit form (D-360)", () => {
     const [row] = await db.select().from(articles).where(eq(articles.id, draft.id));
     expect(row!.status).toBe("draft");
     expect(row!.bodyMarkdown).toBe("Kayıtlı gövde.");
-    expect(await findLiveApproval(draft.id)).toBeNull();
   });
 });

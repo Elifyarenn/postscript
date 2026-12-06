@@ -102,7 +102,6 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: "/editor/issues", label: "Sayılar" },
       { href: "/editor/topics", label: "Konu önerileri" },
       { href: "/editor/gecici-alan", label: "Geçici alan" },
-      { href: "/editor/approvals", label: "Eser Onayı takibi" },
       { href: "/editor/media", label: "Medya kütüphanesi" },
     ],
   },
@@ -173,7 +172,6 @@ export function writerNav(locked: boolean, signsContract = true, draws = false):
         { href: "/writer/topics", label: "Sayılar ve konular", disabled: locked },
         // The admins sign no contract (D-305)
         ...(signsContract ? [{ href: "/writer/agreement", label: "Sözleşmem" }] : []),
-        { href: "/writer/approvals", label: "Eser Onayları", disabled: locked },
         { href: "/writer/articles", label: "Yazılarım", disabled: locked },
         // A writer who also draws sends drawings from the çizer panel (D-362, D-373)
         ...(draws ? [{ href: "/cizer/cizimler", label: "Çizimlerim" }] : []),

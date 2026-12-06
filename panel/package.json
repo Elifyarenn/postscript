@@ -18,7 +18,6 @@
     "seed": "tsx --tsconfig scripts/tsconfig.json scripts/seed.ts",
     "create-admin": "tsx --tsconfig scripts/tsconfig.json scripts/create-admin.ts",
     "publish-scheduled": "tsx --tsconfig scripts/tsconfig.json scripts/publish-scheduled.ts",
-    "send-reminders": "tsx --tsconfig scripts/tsconfig.json scripts/send-reminders.ts",
     "process-deletions": "tsx --tsconfig scripts/tsconfig.json scripts/process-deletions.ts",
     "purge-unverified": "tsx --tsconfig scripts/tsconfig.json scripts/purge-unverified.ts",
     "seed-issue-pages": "tsx --tsconfig scripts/tsconfig.json scripts/seed-issue-pages.ts",
@@ -27,8 +26,7 @@
     "issue-design-variants": "tsx --tsconfig scripts/tsconfig.json scripts/issue-design-variants.ts",
     "redraw-team-avatars": "tsx --tsconfig scripts/tsconfig.json scripts/redraw-team-avatars.ts",
     "prune-community": "tsx --tsconfig scripts/tsconfig.json scripts/prune-community.ts",
-    "housekeeping": "tsx --tsconfig scripts/tsconfig.json scripts/housekeeping.ts",
-    "check-licence-coverage": "tsx --tsconfig scripts/tsconfig.json scripts/check-licence-coverage.ts"
+    "housekeeping": "tsx --tsconfig scripts/tsconfig.json scripts/housekeeping.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1127.0",

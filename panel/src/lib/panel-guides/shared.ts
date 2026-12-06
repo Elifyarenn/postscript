@@ -12,7 +12,6 @@ export const ARTICLE_JOURNEY: GuideBlock = {
     "İncelemede · kategori editörü",
     "Ana editör onayında",
     "Yayın kuyruğunda",
-    "Kabul · Eser Onayı",
     "Yayına planlandı",
     "Yayınlandı",
   ],
@@ -43,12 +42,12 @@ export const CHANGE_TYPE: GuideBlock = {
     {
       title: "Düzeltme",
       tone: "ok",
-      points: ["Yazım, noktalama, dil, biçim", "Yazarın onayı geçerli kalır", "Yazı yoluna devam eder"],
+      points: ["Yazım, noktalama, dil, biçim", "Sürüm geçmişine düzeltme olarak yazılır", "Yazı yoluna devam eder"],
     },
     {
       title: "İçerik değişikliği",
       tone: "warn",
-      points: ["Anlam, üslup ya da yapı değişti", "Yazarın onayı iptal olur", "Yazardan yeni Eser Onayı istenir"],
+      points: ["Anlam, üslup ya da yapı değişti", "Sürüm geçmişine içerik değişikliği olarak yazılır", "Yazı yoluna devam eder"],
     },
   ],
 };

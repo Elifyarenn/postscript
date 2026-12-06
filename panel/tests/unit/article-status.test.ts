@@ -1,22 +1,16 @@
 /**
- * The state machine from §8, including the two rules the specification marks as
- * mandatory: no publishing without a signed rights grant, and no publishing
- * with unlicensed media.
+ * The state machine from §8. Publishing needs every attached picture licensed;
+ * the per-work rights form is gone (D-403).
  */
 import { describe, expect, it } from "vitest";
 import {
   allowedTargets,
   checkTransition,
-  autoTransitionAfter,
   isRejection,
 } from "@/lib/article-status";
 import type { ArticleStatus } from "@/db/schema";
 
-const clean = {
-  rightsGrantStatus: "signed" as const,
-  allMediaLicensed: true,
-  licenceCoverage: { ok: true as const },
-};
+const clean = { allMediaLicensed: true };
 
 describe("allowed edges", () => {
   it("matches the staged review chain in the specification (D-059, D-066)", () => {
@@ -25,10 +19,10 @@ describe("allowed edges", () => {
     // `in_review` from here is the revision request to the category editor (D-331)
     expect(allowedTargets("pending_admin_approval")).toEqual(["ready_for_publishing", "revision_requested", "in_review", "draft"]);
     // The admin may schedule or publish straight from the queue (D-397)
-    expect(allowedTargets("ready_for_publishing")).toEqual(["accepted", "scheduled", "published", "revision_requested", "draft"]);
+    expect(allowedTargets("ready_for_publishing")).toEqual(["scheduled", "published", "revision_requested", "draft"]);
     expect(allowedTargets("revision_requested")).toEqual(["in_review", "draft"]);
     expect(allowedTargets("accepted")).toEqual(["awaiting_rights", "draft"]);
-    expect(allowedTargets("awaiting_rights")).toEqual(["scheduled", "revision_requested"]);
+    expect(allowedTargets("awaiting_rights")).toEqual(["scheduled", "published", "revision_requested"]);
     expect(allowedTargets("scheduled")).toEqual(["published", "awaiting_rights"]);
     expect(allowedTargets("published")).toEqual(["archived", "withdrawn"]);
     expect(allowedTargets("archived")).toEqual(["published"]);
@@ -60,87 +54,23 @@ describe("allowed edges", () => {
   });
 });
 
-describe("rights grant guard", () => {
-  it("blocks scheduling while the form is still pending", () => {
-    const result = checkTransition("awaiting_rights", "scheduled", {
-      rightsGrantStatus: "pending",
-      allMediaLicensed: true,
-    });
-    expect(result).toEqual({
-      ok: false,
-      reason: "İmzalanmış hak devri formu olmadan makale yayına alınamaz.",
-    });
+describe("no per-work rights form (D-403)", () => {
+  it("publishes and schedules with no form on file", () => {
+    expect(checkTransition("ready_for_publishing", "published", clean).ok).toBe(true);
+    expect(checkTransition("awaiting_rights", "published", clean).ok).toBe(true);
+    expect(checkTransition("scheduled", "published", clean).ok).toBe(true);
   });
 
-  it("blocks scheduling when there is no form at all", () => {
-    expect(
-      checkTransition("awaiting_rights", "scheduled", {
-        rightsGrantStatus: null,
-        allMediaLicensed: true,
-      }).ok,
-    ).toBe(false);
-  });
-
-  it("allows scheduling once the form is signed", () => {
-    expect(checkTransition("awaiting_rights", "scheduled", clean).ok).toBe(true);
-  });
-
-  it("blocks publishing a scheduled article whose grant was revoked", () => {
-    expect(
-      checkTransition("scheduled", "published", {
-        rightsGrantStatus: "revoked",
-        allMediaLicensed: true,
-      }).ok,
-    ).toBe(false);
-  });
-
-  it("only allows the return to revision after a refusal", () => {
-    expect(
-      checkTransition("awaiting_rights", "revision_requested", {
-        rightsGrantStatus: "pending",
-        allMediaLicensed: true,
-      }).ok,
-    ).toBe(false);
-
-    expect(
-      checkTransition("awaiting_rights", "revision_requested", {
-        rightsGrantStatus: "declined",
-        allMediaLicensed: true,
-      }).ok,
-    ).toBe(true);
+  it("sends an article waiting for a form back for revision", () => {
+    expect(checkTransition("awaiting_rights", "revision_requested", clean).ok).toBe(true);
   });
 });
 
 describe("media license guard", () => {
   it("blocks scheduling when a linked image has no license", () => {
-    const result = checkTransition("awaiting_rights", "scheduled", {
-      rightsGrantStatus: "signed",
-      allMediaLicensed: false,
-    });
+    const result = checkTransition("awaiting_rights", "scheduled", { allMediaLicensed: false });
     expect(result.ok).toBe(false);
     expect(result.ok === false && result.reason).toMatch(/lisans/i);
-  });
-});
-
-describe("licence coverage guard (D-347)", () => {
-  it("refuses to publish when coverage was not checked at all", () => {
-    const { licenceCoverage: _, ...unchecked } = clean;
-    expect(checkTransition("awaiting_rights", "scheduled", unchecked).ok).toBe(false);
-    expect(checkTransition("scheduled", "published", unchecked).ok).toBe(false);
-  });
-
-  it("passes the coverage refusal through", () => {
-    const result = checkTransition("scheduled", "published", {
-      ...clean,
-      licenceCoverage: { ok: false, reason: "Metin farklı." },
-    });
-    expect(result).toEqual({ ok: false, reason: "Metin farklı." });
-  });
-
-  it("is not asked on edges that do not publish", () => {
-    const { licenceCoverage: _, ...unchecked } = clean;
-    expect(checkTransition("published", "withdrawn", { ...unchecked, withdrawnReason: "Telif" }).ok).toBe(true);
-    expect(checkTransition("draft", "in_review", unchecked).ok).toBe(true);
   });
 });
 
@@ -180,13 +110,3 @@ describe("main editor rejection (D-318)", () => {
   });
 });
 
-describe("automatic transitions", () => {
-  it("moves an accepted article on to awaiting_rights", () => {
-    expect(autoTransitionAfter("accepted")).toBe("awaiting_rights");
-  });
-
-  it("leaves every other status alone", () => {
-    expect(autoTransitionAfter("draft")).toBeNull();
-    expect(autoTransitionAfter("published")).toBeNull();
-  });
-});

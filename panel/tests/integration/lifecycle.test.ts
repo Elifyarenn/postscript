@@ -13,7 +13,6 @@ import { articleMedia, articles, issues, media, rightsGrants, users } from "@/db
 import { publishAgreementVersion, createVersionFromTemplate } from "@/services/agreements";
 import {
   createArticle,
-  declineWorkAndReturnForRevision,
   publishScheduledArticles,
   transitionArticle,
   updateArticle,
@@ -21,7 +20,7 @@ import {
 import { attachMediaToArticle } from "@/services/media";
 import { createIssue, setIssueStatus } from "@/services/issues";
 import { getPublicArticle, getPublishedIssue } from "@/services/public";
-import { approveWork, articleHash, findLiveApproval, LICENCE_TERMS } from "@/services/rights";
+import { articleHash, LICENCE_TERMS } from "@/services/rights";
 import { MemoryMailAdapter, setMailAdapter } from "@/lib/mail/transport";
 import { MemoryStorageAdapter, setStorageAdapter } from "@/lib/storage";
 import { isAppError } from "@/lib/errors";
@@ -98,94 +97,33 @@ async function scenario() {
   };
 }
 
-/**
- * Walks the whole review chain to `awaiting_rights`, where the approval opens:
- * the category editor approves (here the main editor covers the stage), the
- * main editor passes it to the admin, and the admin accepts it into the
- * publication flow, which auto-opens the Eser Onayı (D-059).
- */
-async function toAwaitingRights(editor: Actor, admin: Actor, articleId: string) {
+/** Walks an article through the review chain into the publishing queue. */
+async function toQueue(editor: Actor, articleId: string) {
   await transitionArticle(editor, articleId, "in_review", noMeta);
   await transitionArticle(editor, articleId, "pending_admin_approval", noMeta);
-  await transitionArticle(editor, articleId, "ready_for_publishing", noMeta);
-  return transitionArticle(admin, articleId, "accepted", noMeta);
+  return transitionArticle(editor, articleId, "ready_for_publishing", noMeta);
 }
 
-/** Approves the work as the writer would, echoing the current text hash. */
-async function approveAsWriter(
-  writer: Actor,
-  articleId: string,
-  byline: "real_name" | "pen_name" = "real_name",
-) {
-  const approval = await findLiveApproval(articleId);
-  const rows = await db.select().from(articles).where(eq(articles.id, articleId));
-
-  return approveWork(
-    writer,
-    {
-      grantId: approval!.id,
-      articleHash: articleHash(rows[0]!.bodyMarkdown),
+/**
+ * A signed rights grant from before D-403. No new ones are made, but the old
+ * rows are kept and still decide the byline the writer chose.
+ */
+async function recordSignedGrant(writer: Actor, articleId: string, byline: "real_name" | "pen_name" = "real_name") {
+  const [row] = await db.select().from(articles).where(eq(articles.id, articleId));
+  const [grant] = await db
+    .insert(rightsGrants)
+    .values({
+      articleId,
+      grantorId: writer.id,
+      grantType: LICENCE_TERMS.grantType,
+      formTextHash: articleHash(row!.bodyMarkdown),
+      status: "signed",
       bylineChoice: byline,
-      acknowledged: true,
-    },
-    noMeta,
-  );
+      signedAt: new Date(),
+    })
+    .returning();
+  return grant!;
 }
-
-describe("acceptance opens the work approval", () => {
-  it("moves the article on and fixes the licence from the contract", async () => {
-    const { admin, editor, article } = await scenario();
-
-    const accepted = await toAwaitingRights(editor, admin, article.id);
-    expect(accepted.status).toBe("awaiting_rights");
-
-    const approval = await findLiveApproval(article.id);
-    expect(approval?.status).toBe("pending");
-
-    // §7.1: the scope is the contract's, not a per-work form
-    expect(approval?.grantType).toBe(LICENCE_TERMS.grantType);
-    expect(approval?.grantType).toBe("non_exclusive_license");
-    expect(approval?.rightReproduction).toBe(true);
-    expect(approval?.rightDistribution).toBe(true);
-    expect(approval?.rightCommunicationToPublic).toBe(true);
-    expect(approval?.rightAdaptation).toBe(true);
-    expect(approval?.channels).toEqual(["web", "pdf_issue", "social", "newsletter"]);
-    expect(approval?.territory).toBe("worldwide");
-    expect(approval?.exclusivityMonths).toBeNull();
-    expect(approval?.consideration).toBe("none");
-    expect(approval?.commercialUseIncluded).toBe(false);
-
-    // and it records which contract version it rests on
-    expect(approval?.agreementVersionId).not.toBeNull();
-  });
-
-  it("tells the writer an approval is waiting", async () => {
-    const { admin, editor, writerRow, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-
-    expect(mailbox.lastTo(writerRow.email)?.subject).toContain("Eser Onayı bekliyor");
-  });
-
-  it("refuses to open one when no contract version is published", async () => {
-    const editor = await createUser({ role: "editor" });
-    await db.update(users).set({ isMainEditor: true }).where(eq(users.id, editor.id));
-    const admin = await createUser({ role: "admin" });
-    const writer = await createUser({ role: "writer", writerStatus: "active" });
-    const article = await createArticle(
-      actorOf(editor),
-      { issueId: await testIssueId(), title: "Sözleşmesiz", bodyMarkdown: "Gövde.", authorId: writer.id },
-      noMeta,
-    );
-
-    await transitionArticle(actorOf(editor), article.id, "in_review", noMeta);
-    await transitionArticle(actorOf(editor), article.id, "pending_admin_approval", noMeta);
-    await transitionArticle(actorOf(editor), article.id, "ready_for_publishing", noMeta);
-    const error = await captureError(
-      transitionArticle(actorOf(admin), article.id, "accepted", noMeta),
-    );
-    expect(error.status).toBe(409);
-  });
-});
 
 describe("transition input validation (D-070)", () => {
   it("answers 400 for a status the state machine does not know", async () => {
@@ -212,205 +150,30 @@ describe("transition input validation (D-070)", () => {
   });
 });
 
-describe("no publication without an approval", () => {
-  it("refuses to schedule while the approval is pending, with 409", async () => {
+describe("publishing with no per-work form (D-403)", () => {
+  it("schedules and publishes on the signed author contract alone", async () => {
     const { admin, editor, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-
-    const error = await captureError(transitionArticle(admin, article.id, "scheduled", noMeta));
-
-    expect(error.status).toBe(409);
-    expect(error.message).toMatch(/İmzalanmış hak devri formu|Eser Onayı/i);
-
-    const unchanged = await db.select().from(articles).where(eq(articles.id, article.id));
-    expect(unchanged[0]!.status).toBe("awaiting_rights");
-  });
-
-  it("schedules and publishes once the writer approves", async () => {
-    const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-
-    const approved = await approveAsWriter(writer, article.id);
-
-    expect(approved.status).toBe("signed");
-    expect(approved.signedIp).toBe(noMeta.ip);
-    expect(approved.signedUserAgent).toBe(noMeta.userAgent);
-    expect(approved.bylineChoice).toBe("real_name");
-    expect(approved.formPdfMediaId).not.toBeNull();
+    await toQueue(editor, article.id);
 
     const scheduled = await transitionArticle(admin, article.id, "scheduled", noMeta);
     expect(scheduled.status).toBe("scheduled");
-
     const published = await transitionArticle(admin, article.id, "published", noMeta);
     expect(published.status).toBe("published");
   });
 
-  it("records the hash of the text that was actually approved", async () => {
-    const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-
-    const approved = await approveAsWriter(writer, article.id);
-    expect(approved.formTextHash).toBe(articleHash(article.bodyMarkdown));
-  });
-
-  it("refuses an approval whose hash does not match the current text", async () => {
-    const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-    const approval = await findLiveApproval(article.id);
-
-    const error = await captureError(
-      approveWork(
-        writer,
-        {
-          grantId: approval!.id,
-          articleHash: "0".repeat(64),
-          bylineChoice: "real_name",
-          acknowledged: true,
-        },
-        noMeta,
-      ),
-    );
-    expect(error.status).toBe(409);
-  });
-
-  it("does not let anyone but the writer approve", async () => {
-    const { editor, admin, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-
-    const error = await captureError(approveAsWriter(admin, article.id));
-    expect(error.status).toBe(403);
-  });
-
-  it("refuses a pen name byline when the writer has no pen name", async () => {
-    const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-
-    const error = await captureError(approveAsWriter(writer, article.id, "pen_name"));
-    expect(error.status).toBe(400);
-  });
-});
-
-describe("declining an approval", () => {
-  it("sends the article back for revision", async () => {
-    const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-    const approval = await findLiveApproval(article.id);
-
-    const updated = await declineWorkAndReturnForRevision(
-      writer,
-      { grantId: approval!.id, reason: "Sosyal medya mecrasını kabul etmiyorum." },
-      noMeta,
-    );
-
-    expect(updated.status).toBe("revision_requested");
-
-    const rows = await db.select().from(rightsGrants).where(eq(rightsGrants.id, approval!.id));
-    expect(rows[0]!.status).toBe("declined");
-  });
-
-  it("requires a reason of at least ten characters", async () => {
-    const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-    const approval = await findLiveApproval(article.id);
-
-    const error = await captureError(
-      declineWorkAndReturnForRevision(writer, { grantId: approval!.id, reason: "kısa" }, noMeta),
-    );
-    expect(error.status).toBe(400);
-  });
-});
-
-describe("a changed text needs a new approval (§7.5)", () => {
-  it("keeps the approval when the editor calls it a correction", async () => {
-    const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-    await approveAsWriter(writer, article.id);
-
-    await updateArticle(
-      editor,
-      article.id,
-      {
-        title: article.title,
-        bodyMarkdown: "# Başlık\n\nGövde metni, virgülü düzeltilmiş.",
-        authorId: article.authorId,
-        changeKind: "correction",
-      },
-      noMeta,
-    );
-
-    const approval = await findLiveApproval(article.id);
-    expect(approval?.status).toBe("signed");
-  });
-
-  it("revokes it and opens a new one when the content changed", async () => {
-    const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-    const first = await approveAsWriter(writer, article.id);
-
-    await updateArticle(
-      editor,
-      article.id,
-      {
-        title: article.title,
-        bodyMarkdown: "# Başlık\n\nBambaşka bir gövde, anlamı değişmiş.",
-        authorId: article.authorId,
-        changeKind: "content_change",
-      },
-      noMeta,
-    );
-
-    const previous = await db.select().from(rightsGrants).where(eq(rightsGrants.id, first.id));
-    expect(previous[0]!.status).toBe("revoked");
-
-    const live = await findLiveApproval(article.id);
-    expect(live?.status).toBe("pending");
-    expect(live?.id).not.toBe(first.id);
-  });
-
-  it("takes a scheduled article back to waiting", async () => {
-    const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-    await approveAsWriter(writer, article.id);
-    await transitionArticle(admin, article.id, "scheduled", noMeta);
+  it("lets an editor correct a published text in place, keeping each version", async () => {
+    const { admin, editor, article } = await scenario();
+    await toQueue(editor, article.id);
+    await transitionArticle(admin, article.id, "published", noMeta);
 
     const updated = await updateArticle(
       editor,
       article.id,
-      {
-        title: article.title,
-        bodyMarkdown: "# Başlık\n\nYayın planı öncesi büyük değişiklik.",
-        authorId: article.authorId,
-        changeKind: "content_change",
-      },
+      { title: article.title, bodyMarkdown: "# Başlık\n\nYeni gövde.", authorId: article.authorId, changeKind: "content_change" },
       noMeta,
     );
-
-    expect(updated.status).toBe("awaiting_rights");
-  });
-
-  it("refuses to rewrite a published work in place", async () => {
-    const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-    await approveAsWriter(writer, article.id);
-    await transitionArticle(admin, article.id, "scheduled", noMeta);
-    await transitionArticle(admin, article.id, "published", noMeta);
-
-    const error = await captureError(
-      updateArticle(
-        editor,
-        article.id,
-        {
-          title: article.title,
-          bodyMarkdown: "# Başlık\n\nYayındayken değiştirilmiş metin.",
-          authorId: article.authorId,
-          changeKind: "content_change",
-        },
-        noMeta,
-      ),
-    );
-
-    expect(error.status).toBe(409);
-    expect(error.message).toMatch(/geri çekin/i);
+    expect(updated.status).toBe("published");
+    expect(updated.bodyMarkdown).toBe("# Başlık\n\nYeni gövde.");
   });
 });
 
@@ -424,8 +187,8 @@ describe("media licensing guard", () => {
       .returning();
     await db.insert(articleMedia).values({ articleId: article.id, mediaId: unlicensed!.id });
 
-    await toAwaitingRights(editor, admin, article.id);
-    await approveAsWriter(writer, article.id);
+    await toQueue(editor, article.id);
+    await recordSignedGrant(writer, article.id);
 
     const error = await captureError(transitionArticle(admin, article.id, "scheduled", noMeta));
     expect(error.status).toBe(409);
@@ -447,8 +210,8 @@ describe("media licensing guard", () => {
 describe("withdrawal", () => {
   it("requires a reason and then answers 410 from the public API", async () => {
     const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-    await approveAsWriter(writer, article.id);
+    await toQueue(editor, article.id);
+    await recordSignedGrant(writer, article.id);
     await transitionArticle(admin, article.id, "scheduled", noMeta);
     const published = await transitionArticle(admin, article.id, "published", noMeta);
 
@@ -478,8 +241,8 @@ describe("withdrawal", () => {
 describe("scheduled publication job", () => {
   it("publishes what is due and leaves the rest alone", async () => {
     const { admin, editor, writer, article } = await scenario();
-    await toAwaitingRights(editor, admin, article.id);
-    await approveAsWriter(writer, article.id);
+    await toQueue(editor, article.id);
+    await recordSignedGrant(writer, article.id);
 
     const future = new Date(Date.now() + 3_600_000);
     await transitionArticle(admin, article.id, "scheduled", noMeta, { scheduledAt: future });
@@ -505,8 +268,8 @@ describe("public issue listing", () => {
       .set({ issueId: issue.id, orderInIssue: 1 })
       .where(eq(articles.id, article.id));
 
-    await toAwaitingRights(editor, admin, article.id);
-    await approveAsWriter(writer, article.id);
+    await toQueue(editor, article.id);
+    await recordSignedGrant(writer, article.id);
     await transitionArticle(admin, article.id, "scheduled", noMeta);
     await transitionArticle(admin, article.id, "published", noMeta);
     await setIssueStatus(admin, issue.id, "published", noMeta);
@@ -549,8 +312,8 @@ describe("public issue listing", () => {
       .set({ penName: "Mahlas", penNameSlug: "mahlas" })
       .where(eq(users.id, writerRow.id));
 
-    await toAwaitingRights(editor, admin, article.id);
-    await approveAsWriter(writer, article.id, "pen_name");
+    await toQueue(editor, article.id);
+    await recordSignedGrant(writer, article.id, "pen_name");
     await transitionArticle(admin, article.id, "scheduled", noMeta);
     const published = await transitionArticle(admin, article.id, "published", noMeta);
 
@@ -572,8 +335,8 @@ describe("public issue listing", () => {
       .set({ penName: "Mahlas", penNameSlug: "mahlas" })
       .where(eq(users.id, writerRow.id));
 
-    await toAwaitingRights(editor, admin, article.id);
-    await approveAsWriter(writer, article.id, "real_name");
+    await toQueue(editor, article.id);
+    await recordSignedGrant(writer, article.id, "real_name");
     await transitionArticle(admin, article.id, "scheduled", noMeta);
     const published = await transitionArticle(admin, article.id, "published", noMeta);
 
@@ -585,8 +348,8 @@ describe("public issue listing", () => {
     // No pen name, and a grant that says nothing about the byline
     const { admin, editor, writer, writerRow, article } = await scenario();
 
-    await toAwaitingRights(editor, admin, article.id);
-    await approveAsWriter(writer, article.id, "real_name");
+    await toQueue(editor, article.id);
+    await recordSignedGrant(writer, article.id, "real_name");
     await transitionArticle(admin, article.id, "scheduled", noMeta);
     const published = await transitionArticle(admin, article.id, "published", noMeta);
 
@@ -635,57 +398,12 @@ describe("a new contract version", () => {
   });
 });
 
-describe("the licence must cover the text it publishes (D-347)", () => {
+describe("concurrent transitions", () => {
   async function approved() {
     const setup = await scenario();
-    await toAwaitingRights(setup.editor, setup.admin, setup.article.id);
-    await approveAsWriter(setup.writer, setup.article.id);
+    await toQueue(setup.editor, setup.article.id);
     return setup;
   }
-
-  it("still publishes a text reached by a recorded correction", async () => {
-    const { admin, editor, article } = await approved();
-    await updateArticle(
-      editor,
-      article.id,
-      { title: article.title, bodyMarkdown: "# Başlık\n\nGövde metni, düzeltildi.", authorId: article.authorId, changeKind: "correction" },
-      noMeta,
-    );
-
-    const scheduled = await transitionArticle(admin, article.id, "scheduled", noMeta);
-    expect(scheduled.status).toBe("scheduled");
-  });
-
-  it("refuses a text that changed with no version on record", async () => {
-    const { admin, article } = await approved();
-    // A write that bypassed the service: no snapshot, no new approval
-    await db.update(articles).set({ bodyMarkdown: "# Başlık\n\nBaşka bir metin." }).where(eq(articles.id, article.id));
-
-    const error = await captureError(transitionArticle(admin, article.id, "scheduled", noMeta));
-    expect(error.status).toBe(409);
-    expect(error.message).toMatch(/yayın izni verdiği metinle aynı değil/);
-  });
-
-  it("does not let the scheduled job publish a text that moved after scheduling", async () => {
-    const { admin, article } = await approved();
-    await transitionArticle(admin, article.id, "scheduled", noMeta, { scheduledAt: new Date(Date.now() + 1000) });
-    await db.update(articles).set({ bodyMarkdown: "# Başlık\n\nSonradan değişti." }).where(eq(articles.id, article.id));
-
-    expect(await publishScheduledArticles(new Date(Date.now() + 60_000))).toEqual([]);
-    const [row] = await db.select().from(articles).where(eq(articles.id, article.id));
-    expect(row!.status).toBe("scheduled");
-  });
-
-  it("reports which signed works the guard would stop, and why (D-350)", async () => {
-    const { article } = await approved();
-    const { licenceCoverageReport } = await import("@/services/rights");
-    expect((await licenceCoverageReport()).map((row) => row.result.ok)).toEqual([true]);
-
-    await db.update(articles).set({ bodyMarkdown: "# Başlık\n\nKayıtsız değişiklik." }).where(eq(articles.id, article.id));
-    const [row] = await licenceCoverageReport();
-    expect(row!.articleId).toBe(article.id);
-    expect(row!.result.ok).toBe(false);
-  });
 
   it("lets only one of two simultaneous transitions through", async () => {
     const { admin, article } = await approved();

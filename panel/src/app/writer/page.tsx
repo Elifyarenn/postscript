@@ -2,7 +2,6 @@ import Link from "next/link";
 import { announceOpenedSubmissionWindowsSoon } from "@/services/issue-mail";
 import { guardPanel } from "@/lib/auth/guard";
 import { pendingAcknowledgements } from "@/services/announcements";
-import { listApprovalsForWriter } from "@/services/rights";
 import { listArticlesForWriter } from "@/services/articles";
 import { getActiveIssue } from "@/services/active-issue";
 import { formatWordCount } from "@/lib/word-count";
@@ -26,9 +25,8 @@ export default async function WriterDashboard() {
 
   // The delivery list is the active issue's; older issues are under "Yazılarım" (D-330)
   const activeIssue = await getActiveIssue();
-  const [pending, approvals, articles, current, agreementAccepted, issueEntries, calendar] = await Promise.all([
+  const [pending, articles, current, agreementAccepted, issueEntries, calendar] = await Promise.all([
     pendingAcknowledgements({ ...user }),
-    activeIssue ? listApprovalsForWriter({ ...user }, activeIssue.id) : Promise.resolve([]),
     activeIssue ? listArticlesForWriter({ ...user }, activeIssue.id) : Promise.resolve([]),
     getCurrentAgreement(),
     // A verified signed contract, not a checkbox (D-275)
@@ -38,7 +36,6 @@ export default async function WriterDashboard() {
   ]);
   const now = new Date();
 
-  const pendingApprovals = approvals.filter((approval) => approval.status === "pending");
 
   return (
     <>
@@ -156,22 +153,6 @@ export default async function WriterDashboard() {
             )}
           </Card>
 
-          <Card>
-            <h2 className="mb-3 font-serif text-lg">Bekleyen Eser Onayları</h2>
-            {pendingApprovals.length === 0 ? (
-              <p className="text-sm text-muted">Onayınızı bekleyen eser yok.</p>
-            ) : (
-              <ul className="space-y-2 text-sm">
-                {pendingApprovals.map((approval) => (
-                  <li key={approval.id}>
-                    <Link href="/writer/approvals" className="text-accent underline">
-                      {approval.articleTitle}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
         </div>
 
         <Card>

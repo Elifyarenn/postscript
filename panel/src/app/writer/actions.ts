@@ -13,13 +13,11 @@ import { acknowledge, markRead } from "@/services/announcements";
 import { uploadSignedContract } from "@/services/signed-contracts";
 import {
   createArticleAsWriter,
-  declineWorkAndReturnForRevision,
   findArticleById,
   saveAndSubmitArticleAsWriter,
   updateArticleAsWriter,
   updateArticleReferencesAsWriter,
 } from "@/services/articles";
-import { approveWork, confirmUncoveredSubmissions } from "@/services/rights";
 import { requestMetadata, requireAuth, requireRole } from "@/lib/auth/session";
 import { badRequest } from "@/lib/errors";
 import { assertCsrf, assertCsrfFromForm } from "@/lib/csrf";
@@ -86,51 +84,6 @@ export async function uploadSignedContractAction(
     revalidatePath("/cizer");
     revalidatePath("/account");
     return { success: "Sözleşmeniz yüklendi. Yönetici doğruladığında burada göreceksiniz." };
-  });
-}
-
-export async function approveWorkAction(
-  _state: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  return runAction(async () => {
-    await assertCsrfFromForm(formData);
-    const { user } = await requireRole("writer");
-    const meta = await requestMetadata();
-
-    await approveWork(
-      { ...user },
-      {
-        grantId: text(formData, "grantId"),
-        articleHash: text(formData, "articleHash"),
-        bylineChoice: text(formData, "bylineChoice") as "real_name" | "pen_name",
-        acknowledged: checkbox(formData, "acknowledged") as true,
-      },
-      meta,
-    );
-
-    revalidatePath("/writer/approvals");
-    return { success: "Eser Onayı kaydedildi. Kaydın PDF kopyası e-posta ile gönderildi." };
-  });
-}
-
-export async function declineWorkAction(
-  _state: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  return runAction(async () => {
-    await assertCsrfFromForm(formData);
-    const { user } = await requireRole("writer");
-    const meta = await requestMetadata();
-
-    await declineWorkAndReturnForRevision(
-      { ...user },
-      { grantId: text(formData, "grantId"), reason: text(formData, "reason") },
-      meta,
-    );
-
-    revalidatePath("/writer/approvals");
-    return { success: "Onayı reddettiniz, editöre bildirildi." };
   });
 }
 
@@ -282,33 +235,6 @@ export async function updateArticleReferencesAction(
 
     revalidatePath(`/writer/articles/${articleId}`);
     return { success: "Kaynakça kaydedildi." };
-  });
-}
-
-/**
- * Confirms, in one deliberate step, the works that were already submitted
- * before the writer accepted the contract (D-238). Accepting the contract does
- * not cover them on its own.
- */
-export async function confirmUncoveredSubmissionsAction(
-  _state: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  return runAction(async () => {
-    await assertCsrfFromForm(formData);
-    const { user } = await requireRole("writer");
-    const meta = await requestMetadata();
-
-    const count = await confirmUncoveredSubmissions({ ...user }, meta);
-
-    revalidatePath("/writer/agreement");
-    revalidatePath("/writer/articles");
-    return {
-      success:
-        count === 0
-          ? "Teyit bekleyen yazı kalmadı."
-          : `${count} yazı için yayın izni beyanı kaydedildi.`,
-    };
   });
 }
 

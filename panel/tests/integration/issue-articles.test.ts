@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { db, type Database } from "@/db/client";
-import { articles, issuePages, issues, users } from "@/db/schema";
+import { articleMedia, articles, issuePages, issues, media, users } from "@/db/schema";
 import { isAppError } from "@/lib/errors";
 import { addPageImage, listIssuePages } from "@/services/issue-pages";
 import { createIssue, setIssueStatus } from "@/services/issues";
@@ -134,14 +134,17 @@ describe("publishing an issue's articles", () => {
   it("goes through the guarded transition and reports what the guard stopped", async () => {
     const { admin, issue } = await issueWithPages();
     const coraline = await article(issue.id, "Duvarların Ardında Öteki Dünya: Coraline");
+    const stopped = await article(issue.id, "Lisanssız görselli yazı");
+    await db.insert(media).values({ storageKey: "x/lisanssiz.png", mime: "image/png", size: 1 }).returning().then(
+      ([row]) => db.insert(articleMedia).values({ articleId: stopped.id, mediaId: row!.id }),
+    );
 
     const report = await publishIssueArticlesNow(admin, issue.id, noMeta);
 
-    // No signed licence in this test: the guard says no and the article stays put
-    expect(report.done).toEqual([]);
-    expect(report.refused).toHaveLength(1);
-    expect(report.refused[0]!.title).toBe(coraline.title);
-    const [row] = await db.select().from(articles).where(eq(articles.id, coraline.id));
+    // No per-work form any more (D-403); an unlicensed picture still stops one
+    expect(report.done.map((row) => row.title)).toEqual([coraline.title]);
+    expect(report.refused.map((row) => row.title)).toEqual([stopped.title]);
+    const [row] = await db.select().from(articles).where(eq(articles.id, stopped.id));
     expect(row!.status).toBe("ready_for_publishing");
   });
 

@@ -6,7 +6,6 @@ import { getActiveIssue } from "@/services/active-issue";
 import { pickListIssue } from "@/lib/active-issue";
 import { IssuePicker } from "@/components/issue-picker";
 import { listIssues } from "@/services/issues";
-import { listPendingApprovals } from "@/services/rights";
 import { getEditorAssignment, listMainEditors } from "@/services/editor-categories";
 import { listIssueCalendar } from "@/services/topics";
 import { IssueCalendar } from "@/components/issue-calendar";
@@ -64,9 +63,8 @@ export default async function EditorDashboard({
   // The counters belong to one issue, the active one unless another is chosen (D-330)
   const [issues, activeIssue] = await Promise.all([listIssues(actor), getActiveIssue()]);
   const selected = pickListIssue(issues, issueId, activeIssue?.id ?? null);
-  const [counts, pendingGrants, calendar] = await Promise.all([
+  const [counts, calendar] = await Promise.all([
     selected ? countArticlesByStatus(actor, { issueId: selected.id }) : Promise.resolve(new Map<ArticleStatus, number>()),
-    isAdmin && selected ? listPendingApprovals(actor, selected.id) : Promise.resolve([]),
     listIssueCalendar(actor, now),
   ]);
 
@@ -138,30 +136,6 @@ export default async function EditorDashboard({
 
         {isAdmin && (
           <>
-            <Card>
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-serif text-lg">İmza bekleyen devir formları</h2>
-                <Link href="/editor/approvals" className="text-sm text-accent underline">
-                  Tümü
-                </Link>
-              </div>
-
-              {pendingGrants.length === 0 ? (
-                <EmptyState>Bekleyen form yok.</EmptyState>
-              ) : (
-                <ul className="divide-y divide-line text-sm">
-                  {pendingGrants.slice(0, 6).map((grant) => (
-                    <li key={grant.id} className="flex items-center justify-between gap-3 py-2.5">
-                      <span className="min-w-0 truncate">{grant.articleTitle}</span>
-                      <span className="shrink-0 text-xs text-muted">
-                        {grant.writerName} · {formatDate(grant.createdAt)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
             <Card>
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="font-serif text-lg">Sayılar</h2>

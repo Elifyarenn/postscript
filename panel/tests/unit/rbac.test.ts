@@ -26,7 +26,6 @@ import {
   canReadArticle,
   canReviewCategoryStage,
   canReviewMainStage,
-  canSignRightsGrant,
   canViewContractDocuments,
   canWriteInAnyArea,
   hasRole,
@@ -184,21 +183,6 @@ describe("article visibility", () => {
 
   it("shows every article to an editor", () => {
     expect(canReadArticle(actor({ id: "user-9", role: "editor" }), article)).toBe(true);
-  });
-});
-
-describe("rights grant signing", () => {
-  it("only lets the named writer sign", () => {
-    const grantor = actor({ id: "user-1", role: "writer", writerStatus: "active" });
-    const other = actor({ id: "user-2", role: "writer", writerStatus: "active" });
-
-    expect(canSignRightsGrant(grantor, { grantorId: "user-1" })).toBe(true);
-    expect(canSignRightsGrant(other, { grantorId: "user-1" })).toBe(false);
-  });
-
-  it("does not let an admin sign on a writer's behalf", () => {
-    const admin = actor({ id: "admin-1", role: "admin" });
-    expect(canSignRightsGrant(admin, { grantorId: "user-1" })).toBe(false);
   });
 });
 

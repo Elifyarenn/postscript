@@ -17,8 +17,7 @@ import {
   signedContracts,
   users,
 } from "@/db/schema";
-import { createArticle, transitionArticle } from "@/services/articles";
-import { revokeApproval } from "@/services/rights";
+import { createArticle } from "@/services/articles";
 import { uploadCountersigned } from "@/services/signed-contracts";
 import { MemoryStorageAdapter, setStorageAdapter } from "@/lib/storage";
 import { MemoryMailAdapter, setMailAdapter } from "@/lib/mail/transport";
@@ -30,7 +29,7 @@ import {
   noMeta,
   publishContract,
   testIssueId,
-  tinyPdf, acceptedLicence } from "../helpers/factories";
+  tinyPdf } from "../helpers/factories";
 
 let database: Database;
 const storage = new MemoryStorageAdapter();
@@ -62,7 +61,10 @@ async function verifiedWriter() {
   return { admin, writer, contract: contract! };
 }
 
-/** A writer's own draft submitted for review, which records a signed declaration (D-238). */
+/**
+ * A signed grant from before D-403. No new grants are made, but the rows that
+ * exist are evidence and keep their guards.
+ */
 async function declaredGrant() {
   const { admin, writer } = await verifiedWriter();
   const author = actorOf({ ...writer, writerStatus: "active" });
@@ -72,8 +74,18 @@ async function declaredGrant() {
     { issueId: await testIssueId(), title: "Kanıt", summary: "Özet.", bodyMarkdown: "Gövde metni.", authorId: writer.id },
     noMeta,
   );
-  await transitionArticle(author, article.id, "in_review", noMeta, await acceptedLicence(author, article.id));
-  const [grant] = await db.select().from(rightsGrants).where(eq(rightsGrants.articleId, article.id));
+  const [grant] = await db
+    .insert(rightsGrants)
+    .values({
+      articleId: article.id,
+      grantorId: author.id,
+      grantType: "non_exclusive_license",
+      formTextHash: "a".repeat(64),
+      acceptedBodyMarkdown: "Gövde metni.",
+      status: "signed",
+      signedAt: new Date(),
+    })
+    .returning();
   return { writer, article, grant: grant! };
 }
 
@@ -143,8 +155,8 @@ describe("rights_grants", () => {
   });
 
   it("still revokes a signed grant, and a revoked one stays revoked", async () => {
-    const { writer, article, grant } = await declaredGrant();
-    await revokeApproval(article.id, writer.id, noMeta);
+    const { grant } = await declaredGrant();
+    await db.update(rightsGrants).set({ status: "revoked", revokedAt: new Date() }).where(eq(rightsGrants.id, grant.id));
     const [revoked] = await db.select().from(rightsGrants).where(eq(rightsGrants.id, grant.id));
     expect(revoked!.status).toBe("revoked");
 

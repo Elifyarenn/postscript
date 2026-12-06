@@ -27,7 +27,6 @@ import {
 } from "@/db/schema";
 import {
   allowedTargets,
-  autoTransitionAfter,
   checkTransition,
   isEditorRevisionRequest,
   isRejection,
@@ -65,14 +64,6 @@ import { assertActiveIssueForNewArticle, getActiveIssue } from "./active-issue";
 import { assertCategoryBudget } from "./category-budget";
 import { notify } from "./notifications";
 import { hasIssueGrant } from "./issue-grants";
-import {
-  declineWork,
-  findLiveApproval,
-  licenceCoverageFor,
-  openApprovalForArticle,
-  recordSubmissionDeclaration,
-  revokeApproval,
-} from "./rights";
 import type { RequestMeta } from "./auth";
 
 /* ------------------------------------------------------------------ */
@@ -795,12 +786,6 @@ export async function updateArticleAsWriter(
     // their own draft is always a content change, never a correction: the
     // distinction in §7.5 is about an editor touching someone else's work.
     await snapshotVersion(updated!, actor.id, input.changeNote ?? null, false, "content_change");
-
-    // The declaration made at the last submit covered the old text. Left in
-    // place, an editor moving the article on without a resubmit carried it to
-    // publication over a body it never named (D-248). A resubmit records a new
-    // one; otherwise the approval opened at acceptance asks the author again.
-    await revokeApproval(articleId, actor.id, meta);
   }
 
   await writeAudit({
@@ -970,13 +955,6 @@ export async function updateArticle(
     input.bodyMarkdown !== undefined && input.bodyMarkdown !== existing.bodyMarkdown;
   const changeKind = input.changeKind ?? "correction";
 
-  // A new author did not approve anything, and neither did the old one approve
-  // a different text: both need a fresh approval (§7.5, D-248). Checked before
-  // the write — this used to run after it, so a published work refused with
-  // 409 had already been rewritten on the site.
-  const needsNewApproval = authorChanged || (bodyChanged && changeKind === "content_change");
-  if (needsNewApproval) assertApprovalCanReopen(existing, authorChanged);
-
   // Moving an article out of the editor's own areas would hand it to someone
   // else's queue and lock the mover out of it; only a main editor or an admin
   // may do that (D-071).
@@ -1033,63 +1011,7 @@ export async function updateArticle(
     await auditReferencesChange(existing, updated!, actor.id, meta);
   }
 
-  // §7.5: a correction stays inside contract article 6.2 and keeps the writer's
-  // approval. A content change is a different work, so the approval it was
-  // given for no longer covers it and a fresh one has to be asked for. A new
-  // author is the same: the approval on file is someone else's (D-248).
-  if (needsNewApproval) {
-    return reopenApprovalAfterContentChange(updated!, actor, meta);
-  }
-
   return updated!;
-}
-
-/**
- * Refuses a change that would need a new approval for a work that is already
- * on the site. Runs before the write, so a refusal leaves the article as it was.
- */
-function assertApprovalCanReopen(article: Article, authorChanged: boolean): void {
-  if (article.status !== "published" && article.status !== "archived") return;
-  throw conflict(
-    authorChanged
-      ? "Yayımlanmış bir eserin yazarı değiştirilemez. Önce geri çekin: yeni yazarın Eser Onayı gerekir."
-      : "Yayımlanmış bir eserin içeriği değiştirilemez. Önce geri çekin, sonra düzenleyin: " +
-          "değişen metin için yeni bir Eser Onayı gerekir (Sözleşme m. 6.3).",
-  );
-}
-
-/**
- * Revokes the approval a changed text has outgrown and opens a new one.
- *
- * A published work is refused outright rather than quietly pulled: the licence
- * that covers what is currently on the site no longer covers the new text, and
- * silently rewriting a published page is not something an editor should be able
- * to do in one step. Withdrawing it first makes that decision explicit.
- */
-async function reopenApprovalAfterContentChange(
-  article: Article,
-  actor: Actor,
-  meta: RequestMeta,
-): Promise<Article> {
-  if (article.status === "published" || article.status === "archived") {
-    throw conflict(
-      "Yayımlanmış bir eserin içeriği değiştirilemez. Önce geri çekin, sonra düzenleyin: " +
-        "değişen metin için yeni bir Eser Onayı gerekir (Sözleşme m. 6.3).",
-    );
-  }
-
-  const live = await findLiveApproval(article.id);
-  if (!live) return article;
-
-  await revokeApproval(article.id, actor.id, meta);
-  await openApprovalForArticle(article, { actorId: actor.id, ip: meta.ip });
-
-  // A scheduled work loses its slot; anything earlier is already waiting
-  if (article.status !== "scheduled") return article;
-
-  return applyStatus(article, "awaiting_rights", actor.id, meta, {
-    note: "Eser metni değiştiği için yeni Eser Onayı gerekiyor.",
-  });
 }
 
 /** Appends a numbered snapshot of the body to `article_versions`. */
@@ -1288,13 +1210,8 @@ export async function transitionArticle(
         })
       : null;
 
-  const grant = await findLiveApproval(article.id);
-  const publishes = to === "scheduled" || to === "published";
-
   const check = checkTransition(article.status, to, {
-    rightsGrantStatus: grant?.status ?? null,
     allMediaLicensed: await allMediaLicensed(article.id),
-    licenceCoverage: publishes ? await licenceCoverageFor(article, grant) : undefined,
     withdrawnReason: options.withdrawnReason,
     note: options.note,
   });
@@ -1303,11 +1220,6 @@ export async function transitionArticle(
 
   const updated = await applyStatus(article, to, actor.id, meta, options);
 
-  // Sending one's own work to the editors is the licence declaration for that
-  // work (D-238). An editor moving the same article along the chain is not.
-  if (authorSends) {
-    await recordSubmissionDeclaration(updated, actor, meta);
-  }
   if (acceptedLicence) {
     await recordLicenceAcceptance(actor, acceptedLicence, { articleId: article.id, title: article.title }, meta);
   }
@@ -1320,13 +1232,6 @@ export async function transitionArticle(
   // The category editor hears about a request addressed to them (D-331)
   if (isEditorRevisionRequest(article.status, to)) {
     await notifyCategoryEditors(updated, options.note ?? "");
-  }
-
-  // `accepted` immediately becomes `awaiting_rights` and opens the form (§7.2)
-  const next = autoTransitionAfter(to);
-  if (next) {
-    await openApprovalForArticle(updated, { actorId: actor.id, ip: meta.ip });
-    return applyStatus(updated, next, actor.id, meta, {});
   }
 
   return updated;
@@ -1490,11 +1395,8 @@ export async function publishScheduledArticles(now: Date = new Date()): Promise<
 
   const published: string[] = [];
   for (const article of due) {
-    const grant = await findLiveApproval(article.id);
     const check = checkTransition(article.status, "published", {
-      rightsGrantStatus: grant?.status ?? null,
       allMediaLicensed: await allMediaLicensed(article.id),
-      licenceCoverage: await licenceCoverageFor(article, grant),
     });
     if (!check.ok) {
       console.warn(`Scheduled article ${article.slug} not published: ${check.reason}`);
@@ -1510,60 +1412,6 @@ export async function publishScheduledArticles(now: Date = new Date()): Promise<
     published.push(article.slug);
   }
   return published;
-}
-
-/**
- * A writer refusing an Eser Onayı sends the article back for revision (§7.4).
- *
- * The writer is not an editor, so this cannot go through `transitionArticle`.
- * It still consults the state machine, and the edge it uses is only legal once
- * the approval is actually declined — which the line above has just made true.
- */
-export async function declineWorkAndReturnForRevision(
-  actor: Actor,
-  rawInput: unknown,
-  meta: RequestMeta,
-): Promise<Article> {
-  const grant = await declineWork(actor, rawInput, meta);
-  const article = await findArticleById(grant.articleId);
-
-  const check = checkTransition(article.status, "revision_requested", {
-    rightsGrantStatus: grant.status,
-    allMediaLicensed: await allMediaLicensed(article.id),
-  });
-  if (!check.ok) throw conflict(check.reason);
-
-  const updated = await applyStatus(article, "revision_requested", actor.id, meta, {
-    note: grant.declinedReason ?? undefined,
-  });
-
-  await notifyEditors(
-    "Eser Onayı reddedildi",
-    `"${article.title}" için Eser Onayı reddedildi. Gerekçe: ${grant.declinedReason ?? "-"}`,
-    `/editor/articles/${article.id}`,
-  );
-
-  return updated;
-}
-
-/** Panel-side notification to everyone who can act on it. */
-async function notifyEditors(title: string, body: string, href: string): Promise<void> {
-  const recipients = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(and(inArray(users.role, ["editor", "admin"]), isNull(users.deletedAt)));
-
-  if (recipients.length === 0) return;
-
-  await db.insert(notifications).values(
-    recipients.map((recipient) => ({
-      userId: recipient.id,
-      kind: "editorial",
-      title,
-      body,
-      href,
-    })),
-  );
 }
 
 /* ------------------------------------------------------------------ */

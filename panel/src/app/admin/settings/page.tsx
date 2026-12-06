@@ -56,11 +56,6 @@ export default async function AdminSettingsPage() {
   const preview = [
     templates.verifyEmail({ displayName: "Ad Soyad", url: "https://…/verify-email?token=…" }),
     templates.promotedToWriter({ displayName: "Ad Soyad", url: "https://…/writer/agreement" }),
-    templates.rightsGrantPending({
-      displayName: "Ad Soyad",
-      articleTitle: "Örnek Yazı",
-      url: "https://…/writer/approvals",
-    }),
   ];
 
   return (

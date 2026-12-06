@@ -15706,3 +15706,38 @@ künyesi korunacak, atanmamış yazının yayını engellenmeyecek.
 **Doğrulama:** `article-profiles.test.ts` (ata/değiştir/kaldır, künye değişmez, denetim
 kaydı, yalnızca yayımlanmış yazı listelenir, yalnızca admin, bilinmeyen kullanıcı adı),
 `issue-articles.test.ts` (sayfasız yazı rastgele seçime girmez).
+
+## D-403 — Yazı başına hak devri formu (Eser Onayı) kaldırıldı
+
+Ürün sahibi (2026-12-06): "Hak devri formu sistemini tüm arayüzleri, API'leri,
+doğrulamaları ve yayın engelleriyle birlikte tamamen kaldır. Yazarların onayı zaten
+sözleşmeyle alındı; mevcut sözleşme ve onay kayıtlarını koru."
+
+**Kaldırılan:**
+- Yayın kapısı: imzalı `rights_grants` şartı ve metin kapsamı denetimi (D-347,
+  `lib/licence-coverage.ts`) `checkTransition`'dan çıktı. Kalan yayın şartı bağlı
+  görsellerin lisansı.
+- Form akışı: kabulde form açma (`accepted` → `awaiting_rights`), gönderimde beyan kaydı
+  (D-238), metin/yazar değişince onayı iptal edip yenisini açma ve yayımlanmış metni
+  değiştirmeyi bu gerekçeyle reddetme (D-248), yazarın onaylama/reddetme işlemleri,
+  sözleşmeden önce gönderilenlerin toplu teyidi, 3 günlük hatırlatma (cron işi ve script),
+  kapsam raporu scripti.
+- Arayüz: `/writer/approvals`, `/editor/approvals`, menü bağlantıları, yazar ve editör
+  panelindeki bekleyen form kartları, editör yazı sayfasındaki onay durumu, rehber
+  bölümleri, form e-posta şablonları, `canSignRightsGrant`.
+- Durum makinesi: `ready_for_publishing`'den `accepted`'a geçiş yok. `awaiting_rights`'ta
+  kalmış yazı doğrudan yayımlanabilir ya da zamanlanabilir. Enum değerleri eski satırlar
+  için duruyor (migration yok).
+
+**Korunan:** `rights_grants`, `licence_acceptances`, `agreement_acceptances`,
+`signed_contracts` tabloları ve satırları silinmedi, değiştirilmedi. Değiştirilemezlik
+tetikleyicileri yerinde. Eski formların PDF'leri, süreç geçmişindeki etiketleri ve
+yazarın formda seçtiği yayın adı (gerçek ad/mahlas) okunmaya devam ediyor. Gönderimdeki
+elektronik ruhsat onayı (D-387) ayrı bir sistem: yayını engellemiyor, kaldırılmadı.
+Yazar sözleşmesi ve sözleşme doğrulaması aynen.
+
+**Veritabanı:** tablo düşürülmedi; kayıtların korunması istendiği için şema değişmedi.
+
+**Doğrulama:** `article-status.test.ts` (formsuz yayın, lisans kapısı),
+`lifecycle.test.ts` (sözleşmeyle yayın, yayımlanmış metni sürüm geçmişiyle düzeltme),
+`evidence-guards.test.ts` (eski kayıtların korumaları), `issue-articles.test.ts`.

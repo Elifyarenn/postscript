@@ -185,9 +185,9 @@ describe("help links in the panel pages (D-386)", () => {
   });
 
   it("the page-title link names the section it opens", () => {
-    expect(resolveHelpTarget(helpTargets("writer"), GUIDE_PATHS.writer, "/writer/approvals")).toEqual({
-      href: "/writer/rehber#eser-onaylari",
-      title: "Eser Onayları",
+    expect(resolveHelpTarget(helpTargets("writer"), GUIDE_PATHS.writer, "/writer/agreement")).toEqual({
+      href: "/writer/rehber#sozlesme",
+      title: "Sözleşmem ve Belgelerim",
     });
     expect(resolveHelpTarget(helpTargets("illustrator"), GUIDE_PATHS.illustrator, "/cizer/rehber")).toBeNull();
   });

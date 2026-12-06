@@ -35,7 +35,7 @@ export const ARTICLE_EDIT_SECTION: GuideSection = {
   blocks: [
     {
       kind: "p",
-      text: "Listede bir başlığa tıklayınca yazının sayfası açılır. Üstte kelime sayısı ve durum rozeti, altında uyarılar yer alır: konusu kabul edilmemiş yazı, ana editörün revizyon notu, lisansı eksik görsel ve yazarın Eser Onayı durumu.",
+      text: "Listede bir başlığa tıklayınca yazının sayfası açılır. Üstte kelime sayısı ve durum rozeti, altında uyarılar yer alır: konusu kabul edilmemiş yazı, ana editörün revizyon notu ve lisansı eksik görsel.",
     },
     {
       kind: "p",
@@ -79,7 +79,7 @@ export const JOURNEY_SECTION: GuideSection = {
     ARTICLE_JOURNEY,
     {
       kind: "p",
-      text: "Kabul, planlama, yayın, arşiv ve geri çekme yalnızca yönetimindir. Yazara e-posta yalnızca revizyon istendiğinde, yazı reddedildiğinde, yayımlandığında ve geri çekildiğinde gider; **Taslağa Dön** yazara mesaj göndermez. Yazar Eser Onayını reddederse tüm editörlere panel bildirimi düşer.",
+      text: "Kabul, planlama, yayın, arşiv ve geri çekme yalnızca yönetimindir. Yazara e-posta yalnızca revizyon istendiğinde, yazı reddedildiğinde, yayımlandığında ve geri çekildiğinde gider; **Taslağa Dön** yazara mesaj göndermez.",
     },
   ],
 };
@@ -98,7 +98,7 @@ export const EDITOR_GUIDE: PanelGuide = {
         EDITOR_ROLES,
         {
           kind: "p",
-          text: "Sayılar, duyurular, Eser Onayı takibi, yazar başvuruları ve çizimler yönetimin işidir; bu sayfalar editörlere kapalıdır. Konu önerileri, geçici alan, e-posta kuyruğu ve ekip iletişimi ana editörün sayfalarıdır, sizin menünüzde görünmez.",
+          text: "Sayılar, duyurular, yazar başvuruları ve çizimler yönetimin işidir; bu sayfalar editörlere kapalıdır. Konu önerileri, geçici alan, e-posta kuyruğu ve ekip iletişimi ana editörün sayfalarıdır, sizin menünüzde görünmez.",
         },
       ],
     },

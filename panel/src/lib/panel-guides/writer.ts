@@ -30,7 +30,7 @@ export const WRITER_GUIDE: PanelGuide = {
         },
         {
           kind: "note",
-          text: "Onaylanmamış zorunlu bir duyuru varsa ya da yazarlığınız askıdaysa menüde **Sayılar ve konular**, **Eser Onayları** ve **Yazılarım** soluklaşır ve açılmaz. Duyurular, Sözleşmem ve bu rehber her zaman açıktır. Her sayfanın üst çubuğundaki **Bu sayfanın rehberi** düğmesi o sayfayı anlatan bölümü açar.",
+          text: "Onaylanmamış zorunlu bir duyuru varsa ya da yazarlığınız askıdaysa menüde **Sayılar ve konular** ve **Yazılarım** soluklaşır ve açılmaz. Duyurular, Sözleşmem ve bu rehber her zaman açıktır. Her sayfanın üst çubuğundaki **Bu sayfanın rehberi** düğmesi o sayfayı anlatan bölümü açar.",
         },
       ],
     },
@@ -48,7 +48,6 @@ export const WRITER_GUIDE: PanelGuide = {
           items: [
             "**Sayı takvimi:** süreci devam eden her sayı için hangi aşamada olduğunuzu tek cümleyle söyler (örneğin \"Bu sayı için konunuzu belirleyin.\", \"Editör değerlendirmesi bekleniyor.\", \"Konu kabul edildi — yazmaya başlayabilirsin.\"). Yanındaki **Konu Belirle** ya da **Ayrıntılar** bağlantısı ilgili sayfaya götürür. Saatler Türkiye saatidir.",
             "**Sözleşme:** sözleşmenizin doğrulanıp doğrulanmadığı.",
-            "**Bekleyen Eser Onayları:** aktif sayıda onayınızı bekleyen yazılar.",
             "**Teslim takvimi:** aktif sayıdaki yazılarınız; kelime sayısı, teslim tarihi ve durumuyla.",
           ],
         },
@@ -225,48 +224,12 @@ export const WRITER_GUIDE: PanelGuide = {
             "**İncelemede / Ana editör onayında / Yayın kuyruğunda:** beklersiniz.",
             "**Revizyon istendi:** editörün notunu okuyun, düzeltin ve yeniden gönderin. Bu durumda e-posta da alırsınız.",
             "Ana editör yazıyı reddederse gerekçe size e-postayla gelir ve yazı taslak olarak size döner.",
-            "**Devir formu bekleniyor:** yazınız kabul edildi; onayınız gerekiyorsa **Eser Onayları** sayfasında görünür.",
             "**Yayına planlandı / Yayınlandı:** yayımlandığında e-posta alırsınız. Geri çekilirse de haber verilir.",
           ],
         },
         {
           kind: "p",
           text: "**Kaynakça** kartı, geri çekilmiş yazılar dışında her durumda açıktır. Kaynakçayı düzenleyip **Kaynakçayı kaydet**e basın; metin değişmediği için yeniden onay gerekmez. Yayımlanmış yazıda değişiklik hemen sayfada görünür.",
-        },
-      ],
-    },
-    {
-      id: "eser-onaylari",
-      title: "Eser Onayları",
-      href: "/writer/approvals",
-      blocks: [
-        {
-          kind: "p",
-          text: "Bir yazınız için ayrıca onayınız gerekirse (örneğin kabulden sonra metin değiştiyse) burada bekler; e-postayla da haber verilir ve onay verene kadar 3 günde bir hatırlatma gelir. Üstten sayıyı seçebilirsiniz.",
-        },
-        {
-          kind: "steps",
-          items: [
-            "Satırda kabul edilen metnin özetini ve sözleşme sürümünü kontrol edin.",
-            "**Yayın adı**nı seçin: gerçek adınız ya da mahlasınız. Seçim bu eser için sabitlenir.",
-            "\"Bu eseri Sözleşme'nin 4. maddesindeki şartlarla ruhsatlıyorum.\" kutusunu işaretleyin.",
-            "**Onayla**ya basın. Onay kaydının PDF kopyası e-postanıza gelir.",
-          ],
-        },
-        {
-          kind: "compare",
-          items: [
-            { title: "Onayla", tone: "ok", points: ["Metin sizin izin verdiğiniz metin", "Yayın yolu açılır", "PDF kaydı e-postanıza gelir"] },
-            { title: "Reddet", tone: "warn", points: ["Onaylamadığınız bir değişiklik var", "Gerekçe en az 10 karakter", "Yazı revizyona döner"] },
-          ],
-        },
-        {
-          kind: "p",
-          text: "Metinde onaylamadığınız bir değişiklik varsa **Reddet**e basın, **Ret gerekçesi**ni (en az 10 karakter) yazın ve **Onayı reddet**e basın. Gerekçe editörlere iletilir ve yazı revizyona döner.",
-        },
-        {
-          kind: "note",
-          text: "Doğrulanmış güncel sözleşmeniz yoksa ya da yazarlığınız askıdaysa onay veremezsiniz; form devre dışı görünür. **Geçmiş** bölümünde verdiğiniz onaylar ve PDF kayıtları durur.",
         },
       ],
     },

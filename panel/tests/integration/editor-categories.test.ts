@@ -255,7 +255,7 @@ describe("the staged review chain", () => {
     return { admin, categoryEditor, mainEditor, otherEditor, writer };
   }
 
-  it("walks draft → in_review → pending_admin_approval → ready_for_publishing → accepted", async () => {
+  it("walks draft → in_review → pending_admin_approval → ready_for_publishing → published", async () => {
     const { admin, categoryEditor, mainEditor, writer } = await chainScenario();
 
     const draft = await createArticleAsWriter(
@@ -276,16 +276,9 @@ describe("the staged review chain", () => {
     const stage3 = await transitionArticle(actorOf(mainEditor), draft.id, "ready_for_publishing", noMeta);
     expect(stage3.status).toBe("ready_for_publishing");
 
-    // Stage 4 — the admin accepts; the publication flow opens the Eser Onayı
-    const stage4 = await transitionArticle(actorOf(admin), draft.id, "accepted", noMeta);
-    expect(stage4.status).toBe("awaiting_rights");
-
-    // The writer's own submit already declared the licence, so nothing is
-    // pending by the time the admin accepts the article (D-238)
-    const { findLiveApproval } = await import("@/services/rights");
-    const approval = await findLiveApproval(draft.id);
-    expect(approval?.status).toBe("signed");
-    expect(approval?.acceptedBodyMarkdown).toBe("Gövde.");
+    // Stage 4 — the admin publishes on the signed author contract; no per-work form (D-403)
+    const stage4 = await transitionArticle(actorOf(admin), draft.id, "published", noMeta);
+    expect(stage4.status).toBe("published");
   });
 
   it("lets the main editor reject with a reason, which the author is mailed (D-318)", async () => {
@@ -403,13 +396,13 @@ describe("the staged review chain", () => {
 
     // …and the admin final gate is closed to every editor
     const finalDenied = await captureError(
-      transitionArticle(actorOf(mainEditor), draft.id, "accepted", noMeta),
+      transitionArticle(actorOf(mainEditor), draft.id, "published", noMeta),
     );
     expect(finalDenied.status).toBe(403);
 
     await transitionArticle(actorOf(mainEditor), draft.id, "ready_for_publishing", noMeta);
-    const accepted = await transitionArticle(actorOf(admin), draft.id, "accepted", noMeta);
-    expect(accepted.status).toBe("awaiting_rights");
+    const published = await transitionArticle(actorOf(admin), draft.id, "published", noMeta);
+    expect(published.status).toBe("published");
   });
 
   it("scopes the review list to the category editor's own areas", async () => {

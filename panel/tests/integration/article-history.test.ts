@@ -9,7 +9,6 @@ import { eq } from "drizzle-orm";
 import { db, type Database } from "@/db/client";
 import { articles, users } from "@/db/schema";
 import { addComment, createArticle, setPlagiarismStatus, transitionArticle } from "@/services/articles";
-import { findLiveApproval } from "@/services/rights";
 import { listArticleHistory } from "@/services/article-history";
 import { isAppError } from "@/lib/errors";
 import { MemoryMailAdapter, setMailAdapter } from "@/lib/mail/transport";
@@ -49,7 +48,7 @@ async function captureError(promise: Promise<unknown>) {
 }
 
 /**
- * An article walked to a signed work approval: a revision request the author is
+ * An article walked to publication: a revision request the author is
  * e-mailed about, an internal note on the category stage, a plagiarism check
  * and an editorial note on the way.
  */
@@ -82,7 +81,7 @@ async function reviewedArticle() {
   });
   await transitionArticle(editorActor, article.id, "ready_for_publishing", noMeta);
   await addComment(editorActor, article.id, "Başlığı kısaltalım.", noMeta);
-  await transitionArticle(adminActor, article.id, "accepted", noMeta);
+  await transitionArticle(adminActor, article.id, "published", noMeta);
 
 
   return { admin: adminActor, editor: editorActor, writer: writerActor, article };
@@ -98,10 +97,7 @@ describe("listArticleHistory for editorial staff", () => {
     expect(labels[0]).toBe("Makale kaydı açıldı");
     expect(labels).toContain("İntihal kontrolü: temiz");
     expect(labels).toContain("Editöryal not eklendi");
-    // The licence is declared by the writer's own submit, not a later step (D-238)
-    expect(labels.some((label) => label.startsWith("Yazar gönderimle yayın izni verdi"))).toBe(
-      true,
-    );
+    // No per-work form steps any more (D-403)
     expect(labels).not.toContain("Eser Onayı yazara açıldı");
     expect(labels.at(-1)).toBe("Durum değişti");
 
@@ -112,21 +108,14 @@ describe("listArticleHistory for editorial staff", () => {
       "in_review",
       "pending_admin_approval",
       "ready_for_publishing",
-      "accepted",
-      "awaiting_rights",
+      "published",
     ]);
     expect(transitions.find((step) => step.toStatus === "pending_admin_approval")).toMatchObject({
       fromStatus: "in_review",
       note: "Giriş paragrafı güçlü.",
       actor: "Efe Ana Editör",
     });
-    expect(transitions.find((step) => step.toStatus === "accepted")?.actor).toBe("Ayşe Admin");
-    // The last step is now the admin's acceptance chain, not a separate writer
-    // approval: the writer's licence step sits where they submitted (D-238)
-    expect(steps.at(-1)?.actor).toBe("Ayşe Admin");
-    expect(
-      steps.find((step) => step.label.startsWith("Yazar gönderimle yayın izni verdi"))?.actor,
-    ).toBe("Ada Yazar");
+    expect(transitions.find((step) => step.toStatus === "published")?.actor).toBe("Ayşe Admin");
   });
 
   it("gives a main editor the same full history as the admin", async () => {

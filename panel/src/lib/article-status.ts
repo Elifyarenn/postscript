@@ -6,7 +6,7 @@
  * layer calls it before every status change, so hiding a button in the browser
  * is never what keeps an article from being published.
  */
-import type { ArticleStatus, GrantStatus } from "@/db/schema";
+import type { ArticleStatus } from "@/db/schema";
 
 /** Every legal edge in the graph. Anything not listed here is a 409. */
 const TRANSITIONS: Record<ArticleStatus, readonly ArticleStatus[]> = {
@@ -19,12 +19,13 @@ const TRANSITIONS: Record<ArticleStatus, readonly ArticleStatus[]> = {
   // `in_review` from here is the main editor asking the category editor for a
   // revision (D-331); `revision_requested` still asks the author
   pending_admin_approval: ["ready_for_publishing", "revision_requested", "in_review", "draft"],
-  // The admin may also schedule or publish straight from the queue (D-397);
-  // `accepted` → `awaiting_rights` stays for now, unused, until it is removed
-  ready_for_publishing: ["accepted", "scheduled", "published", "revision_requested", "draft"],
+  // The admin may also schedule or publish straight from the queue (D-397).
+  // The per-work rights form is gone (D-403): nothing enters `accepted` or
+  // `awaiting_rights` any more; the enum values stay for the old rows
+  ready_for_publishing: ["scheduled", "published", "revision_requested", "draft"],
   revision_requested: ["in_review", "draft"],
   accepted: ["awaiting_rights", "draft"],
-  awaiting_rights: ["scheduled", "revision_requested"],
+  awaiting_rights: ["scheduled", "published", "revision_requested"],
   scheduled: ["published", "awaiting_rights"],
   published: ["archived", "withdrawn"],
   archived: ["published"],
@@ -32,16 +33,8 @@ const TRANSITIONS: Record<ArticleStatus, readonly ArticleStatus[]> = {
 };
 
 export type TransitionContext = {
-  /** Status of the article's active rights grant, null when none exists. */
-  rightsGrantStatus: GrantStatus | null;
   /** False when any attached media row has no license_type (§8, last rule). */
   allMediaLicensed: boolean;
-  /**
-   * Whether the licence covers the text being published (D-347). Only read on
-   * the edges that publish; missing there counts as not covered, so a caller
-   * that forgets to ask cannot publish.
-   */
-  licenceCoverage?: TransitionCheck;
   /** `withdrawn_reason` is mandatory when withdrawing. */
   withdrawnReason?: string | null;
   /** The reviewer's note; mandatory when the main editor rejects (D-318). */
@@ -99,35 +92,13 @@ export function checkTransition(
     return { ok: false, reason: `"${from}" durumundan "${to}" durumuna geçilemez.` };
   }
 
-  // Publishing in any form requires a signed rights grant. This is the rule the
-  // specification calls out as mandatory server-side.
-  if (to === "scheduled" || to === "published") {
-    if (context.rightsGrantStatus !== "signed") {
-      return {
-        ok: false,
-        reason: "İmzalanmış hak devri formu olmadan makale yayına alınamaz.",
-      };
-    }
-    if (!context.allMediaLicensed) {
-      return {
-        ok: false,
-        reason: "Makaleye bağlı her görselin lisans bilgisi girilmeden yayına alınamaz.",
-      };
-    }
-    if (!context.licenceCoverage) {
-      return { ok: false, reason: "Yayın izninin bu metni kapsadığı doğrulanamadı." };
-    }
-    if (!context.licenceCoverage.ok) return context.licenceCoverage;
-  }
-
-  // Going back for revision from awaiting_rights only makes sense after a refusal
-  if (from === "awaiting_rights" && to === "revision_requested") {
-    if (context.rightsGrantStatus !== "declined") {
-      return {
-        ok: false,
-        reason: "Devir formu reddedilmeden revizyon durumuna dönülemez.",
-      };
-    }
+  // The author's consent comes from the signed author contract, not a per-work
+  // form (D-403); what still stops publishing is an unlicensed picture
+  if ((to === "scheduled" || to === "published") && !context.allMediaLicensed) {
+    return {
+      ok: false,
+      reason: "Makaleye bağlı her görselin lisans bilgisi girilmeden yayına alınamaz.",
+    };
   }
 
   if (to === "withdrawn" && !context.withdrawnReason?.trim()) {
@@ -145,14 +116,6 @@ export function checkTransition(
   }
 
   return { ok: true };
-}
-
-/**
- * `accepted` is not a resting place: acceptance creates the rights form and the
- * article moves on automatically (§7.2).
- */
-export function autoTransitionAfter(status: ArticleStatus): ArticleStatus | null {
-  return status === "accepted" ? "awaiting_rights" : null;
 }
 
 /** Statuses the public API is allowed to serve. */

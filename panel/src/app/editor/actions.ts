@@ -33,7 +33,6 @@ import {
   createAnnouncement,
   publishAnnouncement,
 } from "@/services/announcements";
-import { sendApprovalReminders } from "@/services/rights";
 import { assignArticleProfile } from "@/services/article-profiles";
 import { editorDecideApplication } from "@/services/writer-applications";
 import { requestMetadata, requireRole } from "@/lib/auth/session";
@@ -551,20 +550,6 @@ export async function publishAnnouncementAction(
 
     revalidatePath("/editor/announcements");
     return { success: "Duyuru yayınlandı." };
-  });
-}
-
-export async function sendRemindersAction(
-  _state: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  return runAction(async () => {
-    await assertCsrfFromForm(formData);
-    await requireRole("admin");
-
-    const count = await sendApprovalReminders();
-    revalidatePath("/editor/approvals");
-    return { success: `${count} yazara hatırlatma gönderildi.` };
   });
 }
 
