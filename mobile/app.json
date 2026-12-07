@@ -65,7 +65,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Profil ve kapak fotoğrafını seçmek için fotoğraflarınıza erişilir.",
-          "cameraPermission": false
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],
@@ -73,7 +74,9 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {}
-    }
+      "router": {},
+      "eas": { "projectId": "d0c56e62-e373-402b-bbf7-32d42891edbb" }
+    },
+    "owner": "elifyarenn"
   }
 }

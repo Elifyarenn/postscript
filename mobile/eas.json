@@ -4,15 +4,16 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com" }
+      "env": { "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com", "EXPO_PUBLIC_EAS_PROJECT_ID": "d0c56e62-e373-402b-bbf7-32d42891edbb" }
     },
     "preview": {
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com" }
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com", "EXPO_PUBLIC_EAS_PROJECT_ID": "d0c56e62-e373-402b-bbf7-32d42891edbb" }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com" }
+      "env": { "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com", "EXPO_PUBLIC_EAS_PROJECT_ID": "d0c56e62-e373-402b-bbf7-32d42891edbb" }
     }
   },
   "submit": { "production": {} }
