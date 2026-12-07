@@ -119,6 +119,18 @@ export async function listProfileArticles(username: string): Promise<ProfileArti
     .limit(100);
 }
 
+/** Whether any readable article is assigned to this member's profile (D-407). */
+export async function hasProfileArticles(username: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: articles.id })
+    .from(articles)
+    .innerJoin(users, eq(users.id, articles.profileUserId))
+    .innerJoin(issues, eq(issues.id, articles.issueId))
+    .where(and(eq(users.username, username), readable))
+    .limit(1);
+  return Boolean(row);
+}
+
 /**
  * Whether a community is a category's: its name is one of the writing areas
  * articles are filed under. Matched by name, as the categories and their

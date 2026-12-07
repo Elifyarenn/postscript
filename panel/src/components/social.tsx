@@ -258,14 +258,17 @@ export function ProfileTabs({
   username,
   active,
   isSelf,
+  showArticles,
 }: {
   username: string;
   active: ProfileTabKey;
   isSelf: boolean;
+  /** Writers, and anyone an article is assigned to, have the tab (D-407). */
+  showArticles: boolean;
 }) {
   return (
     <nav className="profile-tabs fit-line" aria-label="Profil sekmeleri">
-      {PROFILE_TABS.filter(([key]) => key !== "favorites" || isSelf).map(([key, label]) => (
+      {PROFILE_TABS.filter(([key]) => (key !== "favorites" || isSelf) && (key !== "articles" || showArticles)).map(([key, label]) => (
         <Link
           key={key}
           href={`/social/u/${username}?tab=${key}`}

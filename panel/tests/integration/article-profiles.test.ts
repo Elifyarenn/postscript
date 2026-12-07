@@ -8,6 +8,7 @@ import { isAppError } from "@/lib/errors";
 import {
   articleProfileOf,
   assignArticleProfile,
+  hasProfileArticles,
   isCategoryCommunity,
   listCategoryArticles,
   listProfileArticles,
@@ -159,5 +160,19 @@ describe("the byline and the Dergi Yazıları tabs (D-405)", () => {
 
     expect(await listProfileArticles("ayse")).toEqual([]);
     expect(await listCategoryArticles("Psikoloji")).toEqual([]);
+  });
+});
+
+describe("hasProfileArticles (D-407)", () => {
+  it("is true only while a readable article is assigned to the profile", async () => {
+    const writer = await createUser({ role: "writer" });
+    const ayse = await member("ayse");
+    expect(await hasProfileArticles("ayse")).toBe(false);
+    const draft = await article("ready_for_publishing", writer.id);
+    await db.update(articles).set({ profileUserId: ayse.id }).where(eq(articles.id, draft.id));
+    expect(await hasProfileArticles("ayse")).toBe(false);
+    const published = await article("published", writer.id, "Tarih");
+    await db.update(articles).set({ profileUserId: ayse.id }).where(eq(articles.id, published.id));
+    expect(await hasProfileArticles("ayse")).toBe(true);
   });
 });

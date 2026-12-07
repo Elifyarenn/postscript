@@ -15786,3 +15786,17 @@ kategori topluluklarına "Dergi Yazıları" sekmesi eklensin.
 
 **Doğrulama:** `article-profiles.test.ts` (künye bağlantısı var/yok, kategori listesi yalnızca
 yayımlanmış, kategori topluluğu tanıma, sayı kapanınca sekmeden düşme).
+
+## D-407 — Yazar olmayanın profilinde "Dergi Yazıları" sekmesi yok
+
+**Neden:** D-405 sekmeyi her profile koydu; yazar olmayan üyelerin profilinde hep boş bir
+"Dergi Yazıları" sekmesi duruyordu (sahibin isteği, 2026-12-07).
+
+**Ne:** Sekme yalnızca rolü `writer` olan üyelerde ve profiline okunabilir (yayımlanmış,
+yayımlanmış sayıda) bir yazı atanmış herkeste görünür. Atama D-402 ile yazar olmayana da
+yapılabildiğinden, atanmış yazısı olan bir okurun yazıları kaybolmaz. Sekmesi olmayan
+profilde `?tab=articles` adresi "Gönderiler"e düşer. Kategori topluluklarının sekmesi
+değişmedi.
+
+**Doğrulama:** `article-profiles.test.ts` (`hasProfileArticles`: atama yok / yayımlanmamış
+yazı / yayımlanmış yazı).

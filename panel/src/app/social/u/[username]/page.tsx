@@ -15,7 +15,7 @@ import {
   type PostView,
 } from "@/services/posts";
 import { listCategoryCounts } from "@/services/public";
-import { listProfileArticles } from "@/services/article-profiles";
+import { hasProfileArticles, listProfileArticles } from "@/services/article-profiles";
 import { MagazineArticleList } from "@/components/magazine";
 import {
   Avatar,
@@ -71,6 +71,10 @@ export default async function ProfilePage({
   const query = await searchParams;
   let tab = parseProfileTab(query.tab);
   if (tab === "favorites" && !profile.isSelf) tab = "posts";
+  // A member who is not a writer has no magazine articles tab, unless an
+  // article was assigned to their profile all the same (D-407)
+  const showArticles = profile.role === "writer" || (await hasProfileArticles(profile.username));
+  if (tab === "articles" && !showArticles) tab = "posts";
 
   const [feed, ownPosts, categories, comments, magazineArticles] = await Promise.all([
     tab === "about" || tab === "articles"
@@ -91,7 +95,7 @@ export default async function ProfilePage({
   return (
     <>
       <ProfileHeader profile={profile} csrfToken={csrfToken} />
-      <ProfileTabs username={profile.username} active={tab} isSelf={profile.isSelf} />
+      <ProfileTabs username={profile.username} active={tab} isSelf={profile.isSelf} showArticles={showArticles} />
 
       <div className="profile-body">
         <div className="min-w-0">
