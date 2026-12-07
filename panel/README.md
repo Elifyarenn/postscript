@@ -155,6 +155,8 @@ Tam liste `.env.example` içindedir. Kritik olanlar:
 | `S3_*` | Nesne depolama (medya ve sözleşme PDF'leri). |
 | `REVALIDATE_WEBHOOK_URL` / `_SECRET` | Yayın ve geri çekme sonrası ön yüz önbelleğini tazeler; gövde HMAC-SHA256 ile imzalanır (`x-postscript-signature`). |
 | `PASSWORD_HIBP_CHECK=true` | Şifreleri HIBP k-anonymity ile de kontrol eder (varsayılan kapalı) |
+| `EXPO_ACCESS_TOKEN` | Mobil push bildirimleri için Expo erişim anahtarı (D-406). Yalnızca üretim Expo'ya gönderir; tanımsızsa istekler anahtarsız gider. |
+| `MOBILE_IOS_APP_IDS`, `MOBILE_ANDROID_PACKAGE`, `MOBILE_ANDROID_CERT_SHA256` | Universal/App Links dosyaları (`/.well-known/…`); tanımsızken 404 (D-406). |
 
 Gizli değerler yalnızca ortam değişkenlerinden okunur; loglara şifre, jeton,
 oturum kimliği veya kimlik belgesi yolu yazılmaz.
@@ -397,6 +399,10 @@ bunlardan birine ihtiyaç duyarsa listeden yalnızca o çıkarılır (D-101).
 
 ## Mimari
 
+**Mobil uygulama (D-406):** depo kökündeki `mobile/` (Expo). Panelle yalnızca
+`/api/mobile/v1/**` üzerinden konuşur; `Authorization: Bearer` ile web'in aynı oturum
+tablosunu kullanır. Ayrıntı `mobile/README.md`.
+
 ```
 contracts/             Sözleşme şablonu (yer tutucularla)
 src/
@@ -528,6 +534,7 @@ yanıt 500 döner ve Vercel çalışmayı başarısız işaretler:
 | `prune_traffic`, `prune_posts`, `prune_community`, `prune_direct_messages`, `prune_anon_messages`, `prune_reports` | 1 yılı dolan kayıtlar | 5651 m. 5, KVKK §7 |
 | `prune_auth_attempts` | 30 günden eski giriş denemesi kayıtları | KVKK §7 |
 | `prune_sessions` | Son kullanımı 1 yıldan eski, süresi dolmuş oturumlar | 5651 m. 5, KVKK §7 |
+| `dispatch_pushes`, `prune_push_data` | Bekleyen push bildirimlerini yeniden dener; 30 günlük teslim ve 90 günlük iptal edilmiş cihaz kayıtlarını siler | D-406 |
 | `prune_mail_jobs` | Gönderimi biten veya kesin başarısız olan e-posta kayıtları (30 gün) | D-269, KVKK §7 |
 | `process_mail_queue` | Sırası gelen ve yeniden denenecek e-postaları gönderir (en çok 2 dk) | D-269 |
 

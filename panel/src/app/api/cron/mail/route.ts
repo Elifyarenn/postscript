@@ -15,6 +15,7 @@ import { unauthorized } from "@/lib/errors";
 import { processMailQueue } from "@/services/mail-queue";
 import { announceOpenedIssueWindows } from "@/services/issue-mail";
 import { remindOpenReports } from "@/services/reports";
+import { dispatchPendingPushes } from "@/services/push";
 
 // Two sends a second leave room for about 400 mails in one run
 export const maxDuration = 300;
@@ -31,5 +32,7 @@ export async function GET(request: Request) {
   const reportReminders = await remindOpenReports();
   // Counts only: the response is kept in Vercel's logs
   const result = await processMailQueue({ budgetMs: 240_000, limit: 1000 });
-  return NextResponse.json({ ok: true, announced, reportReminders, ...result }, { headers: { "cache-control": "no-store" } });
+  // The outside scheduler's frequent run also retries pushes (D-406)
+  const pushes = await dispatchPendingPushes({ limit: 500 });
+  return NextResponse.json({ ok: true, announced, reportReminders, pushes, ...result }, { headers: { "cache-control": "no-store" } });
 }

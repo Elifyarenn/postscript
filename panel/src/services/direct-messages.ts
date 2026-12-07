@@ -11,6 +11,7 @@
  * leaves a traffic record like everything else (D-088).
  */
 import "server-only";
+import { queuePushAndSend } from "@/services/push";
 import {
   type AnyColumn,
   and,
@@ -230,7 +231,7 @@ export async function sendDirectMessage(
 
   const body = maskBannedWords(parsed.data.body, await activeBannedWords());
 
-  return db.transaction(async (tx) => {
+  const sent = await db.transaction(async (tx) => {
     const now = new Date();
     let conversationId = existing?.id;
 
@@ -270,6 +271,17 @@ export async function sendDirectMessage(
 
     return { id: message!.id, conversationId };
   });
+
+  // A message has no inbox row, so the push is its only signal on a closed app
+  // (D-406); the payload names neither the sender nor the words
+  await queuePushAndSend({
+    userId: other.id,
+    eventKey: `dm:${sent.id}`,
+    category: "messages",
+    href: me.username ? `/social/messages/${me.username}` : null,
+  });
+
+  return sent;
 }
 
 /* ------------------------------------------------------------------ */

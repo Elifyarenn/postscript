@@ -504,6 +504,17 @@ export async function removePostBookmark(actor: Actor, postId: string): Promise<
 
 /** The member's own posts and those of the people they follow, reposts included. */
 export async function listHomeFeed(actor: Actor, limit = 50): Promise<PostView[]> {
+  return (await listHomeFeedPage(actor, limit, null)).posts;
+}
+
+/** A page of posts plus where the next page starts; the mobile feed scrolls with it (D-406). */
+export type PostPage = { posts: PostView[]; nextCursor: string | null };
+
+/**
+ * The home feed one page at a time. `before` is the timeline moment the last
+ * page ended at (a post's or a repost's time), so pages never overlap.
+ */
+export async function listHomeFeedPage(actor: Actor, limit = 50, before: Date | null = null): Promise<PostPage> {
   // The three lookups do not depend on each other; each used to wait for the last
   const [me, blocked, followed] = await Promise.all([
     requireMember(actor),
@@ -516,7 +527,14 @@ export async function listHomeFeed(actor: Actor, limit = 50): Promise<PostView[]
     db
       .select({ postId: posts.id, at: posts.createdAt })
       .from(posts)
-      .where(and(inArray(posts.authorId, authorIds), isNull(posts.replyToId), isNull(posts.deletedAt)))
+      .where(
+        and(
+          inArray(posts.authorId, authorIds),
+          isNull(posts.replyToId),
+          isNull(posts.deletedAt),
+          before ? lt(posts.createdAt, before) : undefined,
+        ),
+      )
       .orderBy(desc(posts.createdAt))
       .limit(limit),
     db
@@ -529,7 +547,13 @@ export async function listHomeFeed(actor: Actor, limit = 50): Promise<PostView[]
       })
       .from(postReposts)
       .innerJoin(users, eq(postReposts.userId, users.id))
-      .where(and(inArray(postReposts.userId, authorIds), ...visibleAuthor))
+      .where(
+        and(
+          inArray(postReposts.userId, authorIds),
+          ...visibleAuthor,
+          before ? lt(postReposts.createdAt, before) : undefined,
+        ),
+      )
       .orderBy(desc(postReposts.createdAt))
       .limit(limit),
   ]);
@@ -546,7 +570,11 @@ export async function listHomeFeed(actor: Actor, limit = 50): Promise<PostView[]
     limit,
   );
 
-  return hydrate(me.id, entries, blocked);
+  const last = entries[entries.length - 1];
+  return {
+    posts: await hydrate(me.id, entries, blocked),
+    nextCursor: entries.length === limit && last ? last.at.toISOString() : null,
+  };
 }
 
 /** Explore: the last thirty days' top-level posts, ranked by a plain rule. */
@@ -883,6 +911,7 @@ export async function listCommunityPosts(
   actor: Actor,
   communityId: string,
   limit = 50,
+  before: Date | null = null,
 ): Promise<PostView[]> {
   assertMayPost(actor);
   const [blocked, rows] = await Promise.all([
@@ -890,7 +919,14 @@ export async function listCommunityPosts(
     db
       .select({ postId: posts.id, at: posts.createdAt })
       .from(posts)
-      .where(and(eq(posts.communityId, communityId), isNull(posts.replyToId), isNull(posts.deletedAt)))
+      .where(
+        and(
+          eq(posts.communityId, communityId),
+          isNull(posts.replyToId),
+          isNull(posts.deletedAt),
+          before ? lt(posts.createdAt, before) : undefined,
+        ),
+      )
       .orderBy(desc(posts.createdAt))
       .limit(limit),
   ]);

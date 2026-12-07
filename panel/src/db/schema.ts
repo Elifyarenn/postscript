@@ -2400,3 +2400,95 @@ export type DmPolicy = (typeof dmPolicyEnum.enumValues)[number];
 export type TeamAvatar = typeof teamAvatars.$inferSelect;
 export type MailJob = typeof mailJobs.$inferSelect;
 export type MailJobStatus = (typeof mailJobStatusEnum.enumValues)[number];
+
+/* ------------------------------------------------------------------ */
+/* Mobile push (D-406)                                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * One installation of the mobile app that may receive pushes. Tied to the
+ * session that registered it: when that session is signed out, revoked or
+ * expires, the device stops receiving, without a second revocation path.
+ * The Expo token is a delivery address, not a credential, but it is still
+ * personal data and is never logged.
+ */
+export const pushDevices = pgTable(
+  "push_devices",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id").references(() => sessions.id, { onDelete: "set null" }),
+    expoToken: text("expo_token").notNull(),
+    platform: text("platform").notNull(),
+    appVersion: text("app_version"),
+    lastRegisteredAt: timestamp("last_registered_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Set on logout, on an explicit opt-out, or when Expo reports the token dead. */
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("push_devices_token_unique").on(t.expoToken),
+    index("push_devices_user_idx").on(t.userId, t.revokedAt),
+    check("push_devices_platform", sql`${t.platform} in ('ios', 'android')`),
+  ],
+);
+
+/**
+ * Which kinds of event a member wants pushed (D-406). Separate from the
+ * device's OS permission: a missing row means everything on, and the in-app
+ * inbox is never affected by these switches.
+ */
+export const notificationPreferences = pgTable("notification_preferences", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  follows: boolean("follows").notNull().default(true),
+  reactions: boolean("reactions").notNull().default(true),
+  replies: boolean("replies").notNull().default(true),
+  messages: boolean("messages").notNull().default(true),
+  moderation: boolean("moderation").notNull().default(true),
+  editorial: boolean("editorial").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * The push outbox: one row per event per device. `event_key` with the device
+ * is unique, so the same notification can never be pushed twice to one phone,
+ * however often the dispatcher runs. Payloads hold no message text (D-406).
+ */
+export const pushDeliveries = pgTable(
+  "push_deliveries",
+  {
+    id: id(),
+    deviceId: uuid("device_id")
+      .notNull()
+      .references(() => pushDevices.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    eventKey: text("event_key").notNull(),
+    notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "cascade" }),
+    category: text("category").notNull(),
+    title: text("title").notNull(),
+    href: text("href"),
+    status: text("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    lastError: text("last_error"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("push_deliveries_event_device_unique").on(t.eventKey, t.deviceId),
+    index("push_deliveries_due_idx").on(t.status, t.nextAttemptAt),
+    check("push_deliveries_status", sql`${t.status} in ('pending', 'processing', 'sent', 'failed')`),
+  ],
+);
+
+export type PushDevice = typeof pushDevices.$inferSelect;
+export type NotificationPreferences = typeof notificationPreferences.$inferSelect;

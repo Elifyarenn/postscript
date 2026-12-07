@@ -659,3 +659,19 @@ export async function listPublicStaff(
 
   return members.sort((a, b) => a.name.localeCompare(b.name, "tr"));
 }
+
+/**
+ * The id behind a published article's slug, for the member actions a slug
+ * page offers (bookmark, comments). The public read model has no id on
+ * purpose; this returns one only for an article anyone may read (D-406).
+ */
+export async function publishedArticleIdBySlug(slug: string): Promise<string | null> {
+  if (!/^[a-z0-9-]{1,200}$/.test(slug)) return null;
+  const rows = await db
+    .select({ id: articles.id })
+    .from(articles)
+    .leftJoin(issues, eq(articles.issueId, issues.id))
+    .where(and(eq(articles.slug, slug), eq(articles.status, "published"), isNull(articles.deletedAt), outsideAdminOnlyIssue))
+    .limit(1);
+  return rows[0]?.id ?? null;
+}

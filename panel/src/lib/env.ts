@@ -61,6 +61,15 @@ const envSchema = z.object({
   // Vercel Speed Insights (D-313). "on" in production since D-315; anywhere
   // it is not set, nothing is measured
   SPEED_INSIGHTS: z.enum(["on", "off"]).default("off"),
+
+  // Mobile app (D-406). The Expo access token is optional: it only hardens the
+  // push service once "enhanced security" is switched on in the Expo account.
+  EXPO_ACCESS_TOKEN: z.string().optional(),
+  // Universal / App Links: the app ids and the Android signing fingerprints.
+  // While unset, the association files answer 404 and links open in the browser.
+  MOBILE_IOS_APP_IDS: z.string().optional(),
+  MOBILE_ANDROID_PACKAGE: z.string().optional(),
+  MOBILE_ANDROID_CERT_SHA256: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

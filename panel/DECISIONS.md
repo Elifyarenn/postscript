@@ -15787,6 +15787,65 @@ kategori topluluklarına "Dergi Yazıları" sekmesi eklensin.
 **Doğrulama:** `article-profiles.test.ts` (künye bağlantısı var/yok, kategori listesi yalnızca
 yayımlanmış, kategori topluluğu tanıma, sayı kapanınca sekmeden düşme).
 
+## D-406 — Mobil uygulama: `/api/mobile/v1`, taşıyıcı oturum, push bildirimleri
+
+Ürün sahibi: PostScript'in iOS ve Android uygulaması React Native + Expo ile, web'in tasarım
+dili korunarak, topluluk öncelikli ve mevcut backend'e tam bağlı olarak geliştirilsin
+(`MOBILE_APP.md`). Web uygulaması ve canlı sistem bozulmasın, onaysız yayın yok.
+
+- **Klasör:** uygulama depo kökünde `mobile/` (Expo SDK 58, Expo Router, `src/app/` rotalar).
+  Panelden kod import etmez: yalnızca HTTPS ile `/api/mobile/v1`'i kullanır. Panelin pnpm
+  çalışma alanına katılmadı; `mobile/` kendi `package-lock.json`'ıyla npm kullanır (Expo'nun
+  `expo install` sürüm eşlemesi npm ile sorunsuz; Vercel derlemesi `panel/`'den yapılıyor ve
+  `mobile/`'i görmüyor).
+- **Kimlik:** yeni bir jeton türü yok. Mobil giriş web'in aynı `sessions` satırını açar; ham
+  jeton cookie yerine `Authorization: Bearer` ile taşınır ve cihazda yalnızca iOS Keychain /
+  Android Keystore'da (expo-secure-store) durur. Ömür, hareketsizlik, iptal, şifre değişince
+  düşme, yasaklama ve "diğer oturumları kapat" web ile aynı kodda (`resolveSessionToken`,
+  `assertUsableSession`, `assertSessionRole`). Mobil rotalar cookie okumaz, bu yüzden CSRF
+  yüzeyi yok. 2FA etkinleştirmemiş editör/admin mobilde üye yetkisiyle davranır (D-325 ile
+  aynı `withoutUnprovenStaffRights`). 2FA'lı girişte şifre adımı kısa ömürlü bir challenge
+  döndürür; oturum ikinci adımdan sonra açılır.
+- **Uçlar:** `src/app/api/mobile/v1/**` yalnızca doğrulama + servis çağrısı + yanıt; iş kuralı
+  mevcut servislerde (server action'lar değişmedi). Hata zarfı `errorJson`. Özel yanıtlar
+  `private, no-store`. Listeler `before=<ISO tarih>` imleciyle sayfalanır (akış, topluluk,
+  bildirimler); servislere opsiyonel `before` parametresi eklendi, web çağrıları aynı kaldı.
+  Public API e-posta / gerçek ad / doğum tarihi döndürmez; yalnızca `/me` kendi e-postasını verir.
+- **Kayıt robot doğrulaması:** Turnstile native'de çalışmadığı için uygulama
+  `/mobil/dogrulama` sayfasını bir WebView'de açar; sayfa jetonu `postMessage` ile verir, kayıt
+  ucu web ile aynı doğrulamayı yapar.
+- **Push:** üç tablo (migration 0077, yalnızca ekleme): `push_devices` (Expo jetonu, oturuma
+  bağlı: oturum kapanınca/iptal edilince cihaz susar), `notification_preferences` (altı
+  kategori, varsayılan açık), `push_deliveries` (giden kutusu, `event_key`+cihaz tekil).
+  `notify()` ve DM gönderimi kuyruğa ekler, `after()` ile hemen gönderir, `/api/cron/mail` ve
+  günlük iş kalanları yeniden dener (60 sn → 2 sa, 5 deneme). Kilit ekranı başlığı kategoriye
+  göre genel ("Yeni bir mesajınız var"); gövde, isim, mesaj metni push'a konmaz. Dokunulunca
+  açılacak yol izin listesinden (`pushableHref`), değilse bildirim kutusu. Expo'ya yalnızca
+  üretim gider. Kuyruğa ekleme bir savepoint içinde: push sorgusu başarısız olursa (ör. 0077
+  uygulanmadan önce) bildirimi yazan işlem geri alınmaz.
+- **İzin:** işletim sistemi izni açılışta istenmez; ayarlarda ne gönderileceği anlatılıp
+  üye "İzin ver"e basınca sorulur. Push açık rızaya dayanır; KVKK aydınlatma metnine mobil
+  veri kalemleri, Expo (650 Industries, ABD) + APNs/FCM aktarımı ve saklama süreleri eklendi
+  (cihaz kaydı iptalden 90 gün sonra, teslim kayıtları 30 gün sonra silinir; hesap silinince
+  hemen).
+- **Cihazda saklanan:** oturum jetonu (Keychain/Keystore), okuma konumu, okuyucu tercihleri,
+  gönderilmemiş taslaklar ve son açılan dergi verisi (çevrimdışı okuma için). Çıkışta üyeye ait
+  her şey silinir. Çerez yok.
+- **Universal/App Links:** `/.well-known/apple-app-site-association` ve `assetlinks.json`
+  ortam değişkenleri (`MOBILE_IOS_APP_IDS`, `MOBILE_ANDROID_PACKAGE`,
+  `MOBILE_ANDROID_CERT_SHA256`) tanımlanana kadar 404 döner; yani bugün web'e etkisi yok.
+- **Rastgele Oku:** mobil uç web'deki seçimi (`pickRandomArticle`) kullanır ve okuyucu hedefi
+  döndürür (`issueNumber` + `pageId`); uygulama sayı okuyucusunu o sayfada açar (D-401/D-402).
+
+**Ürün sahibine kalan:** Expo/EAS projesi (`EXPO_PUBLIC_EAS_PROJECT_ID`), Apple Team ID ve
+paket kimliği (`MOBILE_IOS_APP_IDS`), Android imza SHA-256'sı, `EXPO_ACCESS_TOKEN` (Vercel'e),
+mağaza hesapları. Migration 0077 üretime ürün sahibinin onayıyla uygulanır.
+
+**Doğrulama:** `mobile-api.test.ts` (taşıyıcı oturum, 2FA adımı, iptal edilen oturum, 2FA'sız
+editörün üye yetkisi, push kuyruğu/tercihler/kayıtsız cihaz, push hatasında bildirimin
+korunması, hesap silinince cihazın gitmesi, Rastgele Oku); mobil tarafta `jest` (bağlantı izin
+listesi, zaman biçimi, HTML→metin) ve `tsc --noEmit`.
+
 ## D-407 — Yazar olmayanın profilinde "Dergi Yazıları" sekmesi yok
 
 **Neden:** D-405 sekmeyi her profile koydu; yazar olmayan üyelerin profilinde hep boş bir

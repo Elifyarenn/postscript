@@ -64,23 +64,41 @@ export async function requestMetadata(): Promise<{ ip: string | null; userAgent:
 /* Creating and destroying sessions                                    */
 /* ------------------------------------------------------------------ */
 
-export async function createSession(input: {
+/**
+ * Stores a new session and returns its raw token without touching cookies. The
+ * mobile API hands the token over in the response body (D-406); the web wraps
+ * it in the httpOnly cookie below. Both are the same row, revoked the same way.
+ */
+export async function createSessionRecord(input: {
   userId: string;
   ip: string | null;
   userAgent: string | null;
-}): Promise<string> {
+}): Promise<{ rawToken: string; sessionId: string; expiresAt: Date }> {
   const config = env();
   const rawToken = randomToken(32);
   const tokenHash = hashToken(rawToken, config.SESSION_SECRET);
   const expiresAt = new Date(Date.now() + config.SESSION_MAX_AGE_DAYS * 86_400_000);
 
-  await db.insert(sessions).values({
-    userId: input.userId,
-    tokenHash,
-    ip: input.ip,
-    userAgent: input.userAgent,
-    expiresAt,
-  });
+  const [row] = await db
+    .insert(sessions)
+    .values({
+      userId: input.userId,
+      tokenHash,
+      ip: input.ip,
+      userAgent: input.userAgent,
+      expiresAt,
+    })
+    .returning({ id: sessions.id });
+
+  return { rawToken, sessionId: row!.id, expiresAt };
+}
+
+export async function createSession(input: {
+  userId: string;
+  ip: string | null;
+  userAgent: string | null;
+}): Promise<string> {
+  const { rawToken, expiresAt } = await createSessionRecord(input);
 
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, rawToken, {
@@ -106,6 +124,15 @@ export async function destroyCurrentSession(): Promise<void> {
       .where(eq(sessions.tokenHash, tokenHash));
   }
   cookieStore.delete(SESSION_COOKIE);
+}
+
+/** Signs one raw token out, for the mobile API's logout (D-406). */
+export async function revokeSessionToken(rawToken: string): Promise<void> {
+  const tokenHash = hashToken(rawToken, env().SESSION_SECRET);
+  await db
+    .update(sessions)
+    .set({ revokedAt: new Date(), updatedAt: new Date() })
+    .where(eq(sessions.tokenHash, tokenHash));
 }
 
 /** Used by password reset and by "sign out everywhere". */
@@ -186,7 +213,16 @@ async function loadAuthContext(): Promise<AuthContext | null> {
   const cookieStore = await cookies();
   const rawToken = cookieStore.get(SESSION_COOKIE)?.value;
   if (!rawToken) return null;
+  return resolveSessionToken(rawToken);
+}
 
+/**
+ * The one place a raw session token becomes a caller: the cookie above and the
+ * mobile API's bearer header (D-406) both end here, so the idle limit, revocation
+ * and the deleted-account rule cannot differ between them.
+ */
+export async function resolveSessionToken(rawToken: string): Promise<AuthContext | null> {
+  if (rawToken.length < 16 || rawToken.length > 200) return null;
   const config = env();
   const tokenHash = hashToken(rawToken, config.SESSION_SECRET);
 
@@ -276,7 +312,11 @@ async function loadAuthContext(): Promise<AuthContext | null> {
  * created before the two-step flow (D-034).
  */
 export async function requireAuth(): Promise<AuthContext> {
-  const context = await getAuthContext();
+  return assertUsableSession(await getAuthContext());
+}
+
+/** `requireAuth`'s checks on an already resolved session; the mobile API uses it too (D-406). */
+export function assertUsableSession(context: AuthContext | null): AuthContext {
   if (!context) throw unauthorized();
   if (context.user.isBanned) throw forbidden("Hesabınız askıya alınmış.");
 
@@ -308,7 +348,11 @@ export async function requireAuthForFiles(): Promise<AuthContext> {
 
 /** Throws 401/403 unless the caller holds at least `minimum` and passed 2FA. */
 export async function requireRole(minimum: Role): Promise<AuthContext> {
-  const context = await requireAuth();
+  return assertSessionRole(await requireAuth(), minimum);
+}
+
+/** `requireRole`'s checks on a usable session; shared with the mobile API (D-406). */
+export function assertSessionRole(context: AuthContext, minimum: Role): AuthContext {
   const { user } = context;
 
   if (!hasRole(user.role, minimum)) throw forbidden();

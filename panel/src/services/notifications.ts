@@ -7,11 +7,12 @@
  * removed post does not live on in someone's inbox.
  */
 import "server-only";
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNull, lt } from "drizzle-orm";
 import { db } from "@/db/client";
 import { notifications } from "@/db/schema";
 import type { Executor } from "@/lib/audit";
 import type { Actor } from "@/lib/auth/rbac";
+import { categoryForKind, queuePushAndSend } from "@/services/push";
 
 export type NotificationInput = {
   userId: string;
@@ -22,16 +23,32 @@ export type NotificationInput = {
 };
 
 export async function notify(input: NotificationInput, executor: Executor = db): Promise<void> {
-  await executor.insert(notifications).values({
-    userId: input.userId,
-    kind: input.kind,
-    title: input.title,
-    body: input.body ?? null,
-    href: input.href ?? null,
-  });
+  const [row] = await executor
+    .insert(notifications)
+    .values({
+      userId: input.userId,
+      kind: input.kind,
+      title: input.title,
+      body: input.body ?? null,
+      href: input.href ?? null,
+    })
+    .returning({ id: notifications.id });
+
+  // The phone is a second way to the same inbox row (D-406); nothing is queued
+  // for a member without a registered device, and a failure stays out of the caller's way
+  await queuePushAndSend(
+    {
+      userId: input.userId,
+      eventKey: `n:${row!.id}`,
+      category: categoryForKind(input.kind),
+      href: input.href ?? null,
+      notificationId: row!.id,
+    },
+    executor,
+  );
 }
 
-export async function listNotifications(actor: Actor, limit = 100) {
+export async function listNotifications(actor: Actor, limit = 100, before: Date | null = null) {
   return db
     .select({
       id: notifications.id,
@@ -43,7 +60,11 @@ export async function listNotifications(actor: Actor, limit = 100) {
       createdAt: notifications.createdAt,
     })
     .from(notifications)
-    .where(eq(notifications.userId, actor.id))
+    .where(
+      before
+        ? and(eq(notifications.userId, actor.id), lt(notifications.createdAt, before))
+        : eq(notifications.userId, actor.id),
+    )
     .orderBy(desc(notifications.createdAt))
     .limit(limit);
 }

@@ -1,0 +1,79 @@
+{
+  "expo": {
+    "name": "PostScript",
+    "slug": "postscript",
+    "version": "1.0.0",
+    "scheme": "postscript",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#DED2C7",
+    "ios": {
+      "bundleIdentifier": "com.postscriptmag.app",
+      "supportsTablet": true,
+      "associatedDomains": ["applinks:www.postscriptmag.com"],
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Profil ve kapak fotoğrafını seçmek için fotoğraflarınıza erişilir.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.postscriptmag.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#360B13",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": true,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "www.postscriptmag.com", "pathPrefix": "/magazine" },
+            { "scheme": "https", "host": "www.postscriptmag.com", "pathPrefix": "/social" },
+            { "scheme": "https", "host": "www.postscriptmag.com", "pathPrefix": "/verify-email" },
+            { "scheme": "https", "host": "www.postscriptmag.com", "pathPrefix": "/reset-password" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-image",
+      "expo-font",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/wordmark.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#360B13"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#6D1E2E"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Profil ve kapak fotoğrafını seçmek için fotoğraflarınıza erişilir.",
+          "cameraPermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {}
+    }
+  }
+}

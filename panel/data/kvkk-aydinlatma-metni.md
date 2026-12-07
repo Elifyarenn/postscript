@@ -22,6 +22,7 @@ ortaklık adına tek başına temsile yetkilidir.
 | İletişim | E-posta adresi; telefon numarası (yazar kaydında ve yazarlık başvurusunda zorunlu; başvuruda yazdığınız numara hesabınıza kaydedilir; diğer hesaplarda isteğe bağlı, profil ekranından eklenir) |
 | Hesap güvenliği | Şifrenin geri döndürülemez özeti, iki adımlı doğrulama (TOTP) gizli anahtarı, iki adımlı doğrulama kurtarma kodlarının geri döndürülemez özetleri ve kullanılma zamanları, e-posta doğrulama ve şifre sıfırlama bağlantı kayıtları, giriş denemesi kayıtları |
 | İşlem güvenliği | IP adresi, tarayıcı bilgisi (user-agent), oturum açma ve son görülme zamanları; kayıt ve doğrulama e-postası formlarında bot doğrulaması için tarayıcınızdan toplanan teknik sinyaller |
+| Mobil uygulama | Mobil uygulamayı kullanırsanız: anlık bildirime izin verdiğinizde cihazınızın Expo bildirim anahtarı (push token), işletim sistemi (iOS veya Android), uygulama sürümü, anahtarın hangi oturumla ve ne zaman kaydedildiği; hangi bildirim türlerini (takip, beğeni ve yeniden paylaşım, yanıt ve bahsetme, özel mesaj, bildirim sonuçları, dergi bildirimleri) almak istediğiniz; gönderilen anlık bildirimlerin kaydı (bildirim türü, genel başlık, uygulama içi adres, gönderim durumu ve zamanları). Bildirimlerde gönderi, yorum veya mesaj metni yer almaz |
 | Profil | Topluluk kullanıcı adı, kısa biyografi, profil görseli, sosyal medya bağlantıları, yazı alanı, topluluk ayarlarında sabit bir listeden seçtiğiniz ilgi alanları (yalnızca size gösterilir) |
 | Yazarlık | Yazarlık başvurusu ve başvuru formundaki yanıtlarınız: uzun süreli mi tek seferlik mi yazmak istediğiniz, ilgilendiğiniz kategoriler, yazı deneyiminiz olup olmadığı ve varsa anlattığınız deneyim; başvuruya eklenen örnek çalışma (uzun süreli yazarlıkta zorunlu) ve başvuru notu; editör değerlendirme notları, rol değişikliği kayıtları. Başvuru yanıtlarınızı ve iletişim numaranızı yalnızca yöneticiler görür |
 | Bilgilendirme | Aydınlatma metninin hangi sürümünü ne zaman okuduğunuzu belirttiğiniz (kayıt sırasında ve sonraki sürümlerde); önceki kayıt panel işlem kayıtlarında saklanır |
@@ -106,6 +107,7 @@ saklanmaz**.
 | İçerik moderasyonu, hesap yasaklama, kural ihlallerinin takibi | (f) Meşru menfaat |
 | Yetkili kamu kurum ve kuruluşlarının hukuka uygun taleplerinin karşılanması | (a) Kanunlarda açıkça öngörülmesi, (ç) Hukuki yükümlülük |
 | Panel içi bildirim ve duyuruların iletilmesi; yeni bir sayı yayımlandığında üyelere e-postayla haber verilmesi | (c) Sözleşmenin ifası |
+| Mobil uygulamada, seçtiğiniz bildirim türlerinin cihazınıza anlık bildirim olarak iletilmesi; oturumu kapattığınızda, izni geri aldığınızda veya cihaz anahtarı geçersizleştiğinde iletimin durdurulması | (a) Açık rıza: cihazınızın bildirim izni ve uygulamadaki tercihleriniz olmadan anlık bildirim gönderilmez; izni istediğiniz an geri alabilirsiniz. Uygulama içindeki bildirim kutusu bu izinden bağımsız çalışır |
 | Yazarsanız, sayı takvimindeki dönemlerin (ör. yazı kabul döneminin başladığı), varsa kabul edilen konunuzun ve konu önerinize verilen kararın (kabul, değişiklik isteği, ret; editörün notuyla birlikte) panel bildirimi ve e-postayla size iletilmesi | (c) Sözleşmenin ifası |
 | E-postaların gönderim kuyruğunda tutulması, iletilemeyenlerin yeniden denenmesi ve gönderim durumunun yöneticilerce izlenmesi | (c) Sözleşmenin ifası, (f) Meşru menfaat |
 | Aydınlatma metninin yeni sürümlerinin duyurulması ve hangi sürümün ne zaman okunduğunun kaydedilmesi | (ç) Veri sorumlusunun hukuki yükümlülüğü — KVKK m. 10 |
@@ -141,6 +143,11 @@ Kişisel verileriniz tamamen elektronik ortamda toplanır:
 - **Bot doğrulaması sırasında:** Kayıt ve doğrulama e-postası formlarındaki
   Cloudflare Turnstile bileşeni aracılığıyla, tarayıcınızdan toplanan teknik
   sinyaller ve IP adresiniz.
+- **Mobil uygulamadan:** Uygulamada oturum açtığınızda IP adresiniz ve uygulamanın
+  gönderdiği cihaz bilgisi (user-agent); anlık bildirime izin verirseniz cihazınızın
+  bildirim anahtarı, işletim sistemi ve uygulama sürümü. Kayıt sırasındaki bot
+  doğrulaması, uygulama içinde açılan bir sayfada aynı Cloudflare Turnstile
+  bileşeniyle yapılır.
 - **Müzik çaları açtığınızda:** Üye olarak giriş yapmışken ana sayfadaki çalma listesinde çal düğmesine
   bastığınızda Spotify AB tarafından sunulan çalar yüklenir; tarayıcınız IP
   adresinizi ve tarayıcı bilgilerinizi doğrudan Spotify sunucularına iletir.
@@ -186,6 +193,12 @@ Ana sayfadaki müzik çaları yalnızca üyelere açılır; üye olmayan ziyaret
 çalar Spotify AB tarafından sunulur ve Spotify, kendi alan adı altında kendi
 çerezlerini kullanabilir; bu çerezler için Spotify çerez politikası geçerlidir.
 
+
+Mobil uygulama çerez kullanmaz. Oturum anahtarınız cihazınızın güvenli deposunda
+(iOS Keychain, Android Keystore) tutulur ve oturumu kapattığınızda silinir. Dergi
+okuma konumunuz, okuma tercihleriniz ve gönderilmemiş taslaklarınız yalnızca
+cihazınızda saklanır, sunucuya gönderilmez; oturumu kapattığınızda kişisel
+önbellek temizlenir.
 ## 6. Kişisel verilerin aktarılması
 
 ### 6.1. Yurt içi
@@ -206,6 +219,7 @@ sağlayıcıların yurt dışındaki sistemlerinde tutulmaktadır:
 | Neon Inc. (ABD merkezli; sunucu: AWS eu-central-1, Frankfurt) | Veritabanı | Almanya | Bölüm 2'deki tüm veriler |
 | Cloudflare, Inc. (ABD merkezli; R2 nesne depolama Avrupa Birliği veri yerleşimi garantili, Turnstile bot doğrulaması) | Görsel, PDF ve belge depolama; kayıt formlarında bot doğrulaması | Avrupa Birliği (depolama) | Profil görseli, ekip avatarı görselleri, örnek çalışma dosyaları, çizer panelinden yüklenen çizimler, sözleşme PDF'leri; bot doğrulamasında IP adresi ve tarayıcı sinyalleri |
 | Resend, Inc. (ABD merkezli; gönderim sunucusu: AWS ap-northeast-1, Tokyo) | Doğrulama ve bildirim e-postalarının gönderimi | Japonya | E-posta adresi, görünen ad, e-posta içeriği |
+| 650 Industries, Inc. (Expo; ABD merkezli) ve cihazınızın işletim sistemine göre Apple Inc. (Apple Push Notification service) veya Google LLC (Firebase Cloud Messaging) | Mobil uygulamaya anlık bildirim iletimi (yalnızca izin verdiyseniz) | Amerika Birleşik Devletleri | Cihazın bildirim anahtarı, bildirimin genel başlığı ve uygulama içi adresi; gönderi, yorum veya mesaj metni aktarılmaz |
 | Spotify AB | Çalma listesi çaları (yalnızca üyeler açtığında yüklenir) | İsveç | Çaları açtığınızda IP adresi ve tarayıcı bilgisi; aktarım tarayıcınızdan doğrudan yapılır |
 | Google LLC (ABD merkezli; Firebase Cloud Firestore, veri konumu: Amerika Birleşik Devletleri (nam5, çok bölgeli)) | Yöneticinin iş takip ajandasının cihazlar arasında eşitlenmesi | Amerika Birleşik Devletleri (nam5, çok bölgeli) | Dergi ekibindeyseniz ad, mahlas, ekip görevleri ve tarihleri; size verilen dergi işlerine ilişkin yönetici notları |
 
@@ -238,6 +252,9 @@ esas alınarak gerçekleştirilmektedir.
 | İki adımlı doğrulama kurtarma kodlarının özetleri | Yeni kodlar oluşturana, iki adımlı doğrulamayı kapatana veya hesabınız silinene kadar. Kullanılan kod, bu anlardan birine kadar kullanılmış olarak işaretli kalır. |
 | Giriş denemesi kayıtları | En çok 30 gün |
 | Oturum kayıtları (IP, tarayıcı bilgisi) | 1 yıl — 5651 sayılı Kanun m. 5 |
+| Mobil cihaz bildirim kayıtları (bildirim anahtarı, işletim sistemi, uygulama sürümü) | Oturumu kapatana, bildirim iznini geri alana veya anahtar geçersizleşene kadar etkin; durdurulan kayıt 90 gün sonra kalıcı olarak silinir. Hesabınız silindiğinde hemen silinir. |
+| Anlık bildirim gönderim kayıtları | Gönderildikten veya kesin olarak başarısız olduktan sonra 30 gün |
+| Bildirim türü tercihleri | Hesabınız silinene kadar |
 | Yorum, mesaj, gönderi ve yanıtlara ilişkin trafik kayıtları | 1 yıl — 5651 sayılı Kanun m. 5 |
 | Yorum, sohbet mesajı, gönderi ve yanıt içerikleri | Siz silene veya yönetici kaldırana kadar yayında kalır. Silinen veya kaldırılan içerik 1 yıl daha saklanır, sonra kalıcı olarak silinir. |
 | İçerik bildirimleri | Sonuçlanana kadar; sonuçlandıktan 1 yıl sonra kalıcı olarak silinir. |
