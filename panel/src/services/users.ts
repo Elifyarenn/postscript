@@ -5,6 +5,7 @@
  * server, and no role ever changes without a `role_changes` row.
  */
 import "server-only";
+import { forgetPushData } from "@/services/push";
 import { TEST_WRITER_EMAILS } from "@/lib/test-accounts";
 import {
   and,
@@ -44,9 +45,6 @@ import {
   type Role,
   type User,
   type WriterApplicationStatus,
-  notificationPreferences,
-  pushDeliveries,
-  pushDevices,
 } from "@/db/schema";
 import { calculateAge, isAdult, MINIMUM_WRITER_AGE, parseIsoDate } from "@/lib/age";
 import type { EligibilityProblem } from "@/lib/writer-eligibility";
@@ -1009,12 +1007,10 @@ async function anonymise(user: User): Promise<void> {
 
   // A way back into an account that no longer exists has no reason to stay (D-099)
   await db.delete(totpRecoveryCodes).where(eq(totpRecoveryCodes.userId, user.id));
-  // The phone's push address and its outbox go with the account, as the KVKK notice says (D-406)
-  await db.delete(pushDeliveries).where(eq(pushDeliveries.userId, user.id));
-  await db.delete(pushDevices).where(eq(pushDevices.userId, user.id));
-  await db.delete(notificationPreferences).where(eq(notificationPreferences.userId, user.id));
-
   await revokeAllSessions(user.id);
+  // The phone's push address and its outbox go with the account, as the KVKK
+  // notice says (D-406). Last, so the sessions above are closed even if this fails
+  await forgetPushData(user.id);
 }
 
 /**

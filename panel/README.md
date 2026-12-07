@@ -681,6 +681,14 @@ panel) tek makinede ayağa kaldırır.
 
 ## Test
 
+**Gerçek Postgres (Neon dalı, D-078/D-406):** `tests/neon/` normal test koşusuna dahil değildir. Üretimden açılmış bir test dalına karşı elle çalıştırılır; üretim uç noktasında çalışmayı reddeder:
+
+```
+NEON_TEST_DATABASE_URL=<test dalı> NEON_PHASE=pre  NEON_SNAPSHOT_FILE=<dosya> pnpm vitest run --config vitest.neon.config.ts
+# test dalında: pnpm db:migrate
+NEON_TEST_DATABASE_URL=<test dalı> NEON_PHASE=post NEON_SNAPSHOT_FILE=<dosya> pnpm vitest run --config vitest.neon.config.ts
+```
+
 ```bash
 pnpm test        # 292 birim + entegrasyon testi
 pnpm test:e2e    # 19 uçtan uca senaryo

@@ -15886,6 +15886,27 @@ listesi, zaman biçimi, HTML→metin) ve `tsc --noEmit`.
 **Hâlâ açık:** gerçek Postgres'te (Neon dalı) eşzamanlı gönderim ve migration denemesi;
 gerçek cihazda APNs/FCM teslimi ve denetimin "Gerçek cihazda doğrulanacaklar" listesi.
 
+**Neon doğrulaması (2026-12-07, `test-mobile-0077-d406` dalı, üretimden kopya):**
+- Dal üretim defterinde 76'daydı; yalnızca 0077 bekliyordu. Uygulama ~4 sn sürdü.
+  Var olan bütün tabloların kolon, kısıt ve indeksleri migration'dan önce ve sonra birebir
+  aynı (`information_schema` + `pg_constraint` + `pg_indexes` karşılaştırması); mevcut
+  satır sayıları değişmedi. Eski web kodu yeni tablolara hiç dokunmadığından 0077 sonrası
+  da aynen çalışır.
+- Gerçek Postgres'te (postgres.js, 10 bağlantı) sekiz paralel worker 60 teslimi tam bir kez
+  gönderdi. Eski sahiplenme koşuluyla aynı test başarısız oluyor; yani denetimin
+  söylediği çift gönderim gerçekti.
+- Aynı telefonda hesap değişimi, iptal edilmiş oturum, receipt okuma, budama, imleçle
+  eşit anlı sayfalama ve gerçek yayın verisinde `offset` sayfalaması gerçek sürücüde geçti.
+- **Bulunan sorun:** kod migration'dan önce yayına çıkarsa hesap silme (`anonymise`)
+  push tablolarını silmeye çalışıp yarıda kalıyordu: kişisel veri değiştirilmiş ama
+  oturumlar açık kalıyordu. Düzeltme: push temizliği (`forgetPushData`) oturumlar
+  kapandıktan sonra, en sonda; yalnızca "tablo yok" hatası (42P01) yutulur. PGlite ve
+  Neon'da tablolar yokken denendi.
+- Testler `tests/neon/` altında, `pnpm test`'e dahil değil; üretim uç noktasına karşı
+  çalışmayı reddeder (`vitest.neon.config.ts`).
+- Yayın sırası değişmedi (D-079): önce snapshot + 0077, sonra push. Kod-önce yayın artık
+  hesap silmeyi ve bildirimleri bozmuyor; push özelliği migration'a kadar çalışmaz.
+
 ## D-407 — Yazar olmayanın profilinde "Dergi Yazıları" sekmesi yok
 
 **Neden:** D-405 sekmeyi her profile koydu; yazar olmayan üyelerin profilinde hep boş bir

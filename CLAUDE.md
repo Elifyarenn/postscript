@@ -49,7 +49,7 @@ docker compose up -d  # postgres + minio
 - `role` alanı client'tan asla kabul edilmez. Kayıt endpoint'i her zaman `user` atar.
 - Rol değişikliği `role_changes` kaydı olmadan gerçekleşmez.
 - `writer` terfisi için: e-posta doğrulanmış, doğum tarihi ≥ 18, KVKK onayı, yasaklı değil. Eksikse reddet, eksikleri döndür.
-- Makale `scheduled`/`published` olamaz: imzalı `rights_grants` yoksa veya bağlı bir medyanın `license_type` boşsa. Kontrol durum geçiş fonksiyonunda.
+- Makale `scheduled`/`published` olamaz: bağlı bir medyanın `license_type` boşsa. Kontrol durum geçiş fonksiyonunda (`checkTransition`). Yazı başına hak devri formu (Eser Onayı) ve imzalı `rights_grants` şartı D-403 ile kaldırıldı; yazarın onayı imzalı yazar sözleşmesinden gelir. `rights_grants`, `licence_acceptances`, `agreement_acceptances`, `signed_contracts` eski kayıtlardır: silinmez, değiştirilmez, salt okunur geçmiştir. Yeni bir yazı başına izin/onay akışı kurma.
 - Durum makinesi dışı geçiş → 409.
 - `audit_log` ve `role_changes` yalnızca eklenir; güncelleme ve silme kodu yazma.
 - `editor` ve `admin` için TOTP 2FA zorunlu.
@@ -77,8 +77,9 @@ katman değil, işin parçasıdır (D-084).
   aynı adımda metin de güncellenir. Yurt dışına aktarım m. 9 standart sözleşmeye
   bağlıdır.
 - **5846 sayılı FSEK.** Yazarla ilişki `contracts/yazar-sozlesmesi-ve-ruhsat-taahhudu.md`
-  üzerinden kurulur: basit ruhsat, mali haklar yazarda. Eser onayı olmadan
-  yayın yok.
+  üzerinden kurulur: panelde bir kez kabul edilir; basit ruhsat, hak devri yok,
+  mali haklar yazarda. Yazı başına eser onayı/hak devri formu yok (D-403);
+  yayın şartı bağlı görsellerin lisansıdır.
 - **5187 sayılı Basın Kanunu.** "İnternet haber sitesi" sayılıp sayılmadığımız
   belirsiz (7418 s. K. ile gelen künye ve 2 yıllık içerik saklama yükümlülüğü).
   Hukukçu görüşü alınana kadar `article_versions` sürüm geçmişi silinmez.

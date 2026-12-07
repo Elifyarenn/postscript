@@ -593,6 +593,28 @@ export async function checkPushReceipts({ limit = 1000, now = new Date() }: { li
   return result;
 }
 
+/** Postgres "undefined_table", as postgres.js and PGlite report it (possibly wrapped by Drizzle). */
+function isMissingTable(error: unknown): boolean {
+  const code = (value: unknown) => (value && typeof value === "object" ? (value as { code?: unknown }).code : undefined);
+  return code(error) === "42P01" || code((error as { cause?: unknown } | null)?.cause) === "42P01";
+}
+
+/**
+ * Account deletion: the member's devices, outbox and preferences. Before
+ * migration 0077 the tables do not exist, so there is nothing to delete; that
+ * one error is tolerated, so deleting an account never breaks on a code-first
+ * deploy. Any other error still fails the deletion.
+ */
+export async function forgetPushData(userId: string): Promise<void> {
+  try {
+    await db.delete(pushDeliveries).where(eq(pushDeliveries.userId, userId));
+    await db.delete(pushDevices).where(eq(pushDevices.userId, userId));
+    await db.delete(notificationPreferences).where(eq(notificationPreferences.userId, userId));
+  } catch (error) {
+    if (!isMissingTable(error)) throw error;
+  }
+}
+
 export const PUSH_RETENTION_DAYS = 30;
 
 /** Housekeeping: delivered or abandoned rows go after 30 days, retired devices after 90. */

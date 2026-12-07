@@ -326,6 +326,22 @@ describe("push outbox (D-406)", () => {
     expect(await db.select().from(notifications).where(eq(notifications.userId, ada.id))).toHaveLength(1);
   });
 
+  it("deletes an account and closes its sessions even before migration 0077", async () => {
+    const ada = await member("ada");
+    await signIn(ada);
+    // Stands in for a code-first deploy: the push tables are not there yet
+    await db.execute(sql`alter table push_deliveries rename to push_deliveries_off`);
+    await db.execute(sql`alter table push_devices rename to push_devices_off`);
+    try {
+      await anonymiseUser(ada.id);
+    } finally {
+      await db.execute(sql`alter table push_devices_off rename to push_devices`);
+      await db.execute(sql`alter table push_deliveries_off rename to push_deliveries`);
+    }
+    const open = await db.select().from(sessions).where(eq(sessions.userId, ada.id));
+    expect(open.every((row) => row.revokedAt !== null)).toBe(true);
+  });
+
   it("refuses a token that is not an Expo push token", async () => {
     const token = await signIn(await member("ada"));
     const response = await registerDevice(call("/me/push-devices", { method: "POST", token, body: { token: "abc", platform: "ios" } }));
