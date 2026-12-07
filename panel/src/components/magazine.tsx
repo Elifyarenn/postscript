@@ -128,13 +128,12 @@ const PLATFORM_LABELS: Record<string, string> = {
 /**
  * The "Dergi Yazıları" tab of a member profile and of a category community
  * (D-405): published articles as cards, each opening its article page.
- * Title and details only, no summary (D-406).
  */
 export function MagazineArticleList({
   articles,
   empty,
 }: {
-  articles: { title: string; slug: string; category: string | null; issueNumber: number; publishedAt: Date | null }[];
+  articles: { title: string; slug: string; summary: string | null; category: string | null; issueNumber: number; publishedAt: Date | null }[];
   empty: string;
 }) {
   if (articles.length === 0) return <p className="text-sm text-muted">{empty}</p>;
@@ -145,6 +144,7 @@ export function MagazineArticleList({
           key={article.slug}
           title={article.title}
           slug={article.slug}
+          summary={article.summary}
           issueNumber={article.issueNumber}
           publishedAt={article.publishedAt}
           category={article.category}

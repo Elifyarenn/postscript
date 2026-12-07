@@ -15786,10 +15786,3 @@ kategori topluluklarına "Dergi Yazıları" sekmesi eklensin.
 
 **Doğrulama:** `article-profiles.test.ts` (künye bağlantısı var/yok, kategori listesi yalnızca
 yayımlanmış, kategori topluluğu tanıma, sayı kapanınca sekmeden düşme).
-
-## D-406 — "Dergi Yazıları" sekmelerinde özet gösterilmez
-
-Ürün sahibi: toplulukta yazıların açıklaması (panelin Özet alanı) görünmesin. Profil ve
-kategori topluluğu sekmelerindeki kartlar artık yalnızca başlık, sayı, tarih ve kategori
-gösteriyor; sorgu özeti hiç çekmiyor. `articles.summary` verisi silinmedi: yazı sayfasının
-başlık altı, dergi listesi ve arama motoru açıklaması onu kullanmaya devam ediyor.

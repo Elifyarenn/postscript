@@ -19,6 +19,7 @@ import type { RequestMeta } from "./auth";
 export type ProfileArticle = {
   title: string;
   slug: string;
+  summary: string | null;
   category: string | null;
   issueNumber: number;
   issueTitle: string;
@@ -90,7 +91,7 @@ export async function assignArticleProfile(
 const PROFILE_ARTICLE_FIELDS = {
   title: articles.title,
   slug: articles.slug,
-  // No summary: the tabs list titles only (D-406)
+  summary: articles.summary,
   category: articles.category,
   issueNumber: issues.number,
   issueTitle: issues.title,
