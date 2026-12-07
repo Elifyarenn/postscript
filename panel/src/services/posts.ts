@@ -7,6 +7,7 @@
  * Blocks (D-089) cut both ways here too: neither side sees, answers, likes or
  * reposts the other's posts.
  */
+import { afterCursor, compareEntries, cursorOrder, encodeCursor, type PageCursor } from "@/lib/page-cursor";
 import "server-only";
 import { cache } from "react";
 import {
@@ -514,7 +515,7 @@ export type PostPage = { posts: PostView[]; nextCursor: string | null };
  * The home feed one page at a time. `before` is the timeline moment the last
  * page ended at (a post's or a repost's time), so pages never overlap.
  */
-export async function listHomeFeedPage(actor: Actor, limit = 50, before: Date | null = null): Promise<PostPage> {
+export async function listHomeFeedPage(actor: Actor, limit = 50, before: PageCursor | null = null): Promise<PostPage> {
   // The three lookups do not depend on each other; each used to wait for the last
   const [me, blocked, followed] = await Promise.all([
     requireMember(actor),
@@ -525,20 +526,21 @@ export async function listHomeFeedPage(actor: Actor, limit = 50, before: Date | 
 
   const [own, reposts] = await Promise.all([
     db
-      .select({ postId: posts.id, at: posts.createdAt })
+      .select({ key: posts.id, postId: posts.id, at: posts.createdAt })
       .from(posts)
       .where(
         and(
           inArray(posts.authorId, authorIds),
           isNull(posts.replyToId),
           isNull(posts.deletedAt),
-          before ? lt(posts.createdAt, before) : undefined,
+          afterCursor(before, posts.createdAt, posts.id, "p"),
         ),
       )
-      .orderBy(desc(posts.createdAt))
+      .orderBy(...cursorOrder(posts.createdAt, posts.id))
       .limit(limit),
     db
       .select({
+        key: postReposts.id,
         postId: postReposts.postId,
         at: postReposts.createdAt,
         username: users.username,
@@ -551,29 +553,33 @@ export async function listHomeFeedPage(actor: Actor, limit = 50, before: Date | 
         and(
           inArray(postReposts.userId, authorIds),
           ...visibleAuthor,
-          before ? lt(postReposts.createdAt, before) : undefined,
+          afterCursor(before, postReposts.createdAt, postReposts.id, "r"),
         ),
       )
-      .orderBy(desc(postReposts.createdAt))
+      .orderBy(...cursorOrder(postReposts.createdAt, postReposts.id))
       .limit(limit),
   ]);
 
-  const entries = mergeTimeline<Entry>(
-    [
-      ...own.map((row) => ({ ...row, repostedBy: null })),
-      ...reposts.map((row) => ({
-        postId: row.postId,
-        at: row.at,
-        repostedBy: { username: row.username!, role: row.role, isMainEditor: row.isMainEditor, avatarUrl: mediaUrl(row.avatarMediaId) },
-      })),
-    ],
-    limit,
-  );
+  // One order for both sources, the same one the cursor pages by
+  const ordered = [
+    ...own.map((row) => ({ kind: "p", id: row.key, postId: row.postId, at: row.at, repostedBy: null })),
+    ...reposts.map((row) => ({
+      kind: "r",
+      id: row.key,
+      postId: row.postId,
+      at: row.at,
+      repostedBy: { username: row.username!, role: row.role, isMainEditor: row.isMainEditor, avatarUrl: mediaUrl(row.avatarMediaId) },
+    })),
+  ]
+    .sort(compareEntries)
+    .slice(0, limit);
+  const entries = mergeTimeline<Entry>(ordered, limit);
 
-  const last = entries[entries.length - 1];
+  // The cursor follows the raw rows, not what survives dedupe and blocking
+  const last = ordered[ordered.length - 1];
   return {
     posts: await hydrate(me.id, entries, blocked),
-    nextCursor: entries.length === limit && last ? last.at.toISOString() : null,
+    nextCursor: ordered.length === limit && last ? encodeCursor(last.at, last.kind, last.id) : null,
   };
 }
 
@@ -911,8 +917,18 @@ export async function listCommunityPosts(
   actor: Actor,
   communityId: string,
   limit = 50,
-  before: Date | null = null,
+  before: PageCursor | null = null,
 ): Promise<PostView[]> {
+  return (await listCommunityPostsPage(actor, communityId, limit, before)).posts;
+}
+
+/** A page of one community's posts, with the cursor of its last raw row. */
+export async function listCommunityPostsPage(
+  actor: Actor,
+  communityId: string,
+  limit = 50,
+  before: PageCursor | null = null,
+): Promise<PostPage> {
   assertMayPost(actor);
   const [blocked, rows] = await Promise.all([
     blockedIdsFor(actor.id),
@@ -924,14 +940,18 @@ export async function listCommunityPosts(
           eq(posts.communityId, communityId),
           isNull(posts.replyToId),
           isNull(posts.deletedAt),
-          before ? lt(posts.createdAt, before) : undefined,
+          afterCursor(before, posts.createdAt, posts.id, "p"),
         ),
       )
-      .orderBy(desc(posts.createdAt))
+      .orderBy(...cursorOrder(posts.createdAt, posts.id))
       .limit(limit),
   ]);
-
-  return hydrate(actor.id, rows.map((row) => ({ ...row, repostedBy: null })), blocked);
+  const last = rows[rows.length - 1];
+  return {
+    posts: await hydrate(actor.id, rows.map((row) => ({ ...row, repostedBy: null })), blocked),
+    // From the raw rows: a blocked author's post must not end the list early
+    nextCursor: rows.length === limit && last ? encodeCursor(last.at, "p", last.postId) : null,
+  };
 }
 
 export async function listBookmarkedPosts(actor: Actor): Promise<PostView[]> {

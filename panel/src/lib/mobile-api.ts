@@ -14,7 +14,6 @@
  */
 import "server-only";
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import type { Role } from "@/db/schema";
 import { errorJson } from "@/lib/api";
 import {
@@ -25,6 +24,7 @@ import {
   type AuthContext,
 } from "@/lib/auth/session";
 import { badRequest, unauthorized } from "@/lib/errors";
+import { parseCursor, type PageCursor } from "@/lib/page-cursor";
 import type { RequestMeta } from "@/services/auth";
 
 export const MOBILE_API_VERSION = 1;
@@ -37,12 +37,21 @@ export function bearerToken(request: Request): string | null {
   return match ? match[1]! : null;
 }
 
-/** The caller, or null; invalid tokens read as anonymous. */
+/**
+ * The caller, or null. Invalid tokens, and accounts the strict check would
+ * refuse (banned, e-mail unverified), read as anonymous: public data stays
+ * public, but nothing member-only leaks through the optional path.
+ */
 export async function optionalMobileAuth(request: Request): Promise<AuthContext | null> {
   const token = bearerToken(request);
   if (!token) return null;
   const context = await resolveSessionToken(token);
-  return context ? withoutUnprovenStaffRights(context) : null;
+  if (!context) return null;
+  try {
+    return withoutUnprovenStaffRights(assertUsableSession(context));
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -69,14 +78,63 @@ export function mobileMeta(request: Request): RequestMeta {
   return { ip, userAgent: request.headers.get("user-agent")?.slice(0, 300) ?? null };
 }
 
-/** The JSON body, or 400. Bodies are small: anything above 64 KiB is refused. */
-export async function readJson(request: Request): Promise<unknown> {
-  const length = Number(request.headers.get("content-length") ?? "0");
-  if (length > 65_536) throw badRequest("İstek gövdesi çok büyük.");
+/**
+ * The body's bytes, refused past `max` while reading: the declared length is
+ * only a first check, a missing or false header cannot make the server buffer
+ * more than the limit.
+ */
+export async function readBodyLimited(request: Request, max: number): Promise<Uint8Array<ArrayBuffer>> {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (declared > max) throw badRequest("İstek gövdesi çok büyük.");
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel().catch(() => {});
+      throw badRequest("İstek gövdesi çok büyük.");
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
+export const MAX_JSON_BYTES = 65_536;
+
+/**
+ * The JSON body as an object, or 400. Bodies are small: anything above 64 KiB
+ * is refused. Every mobile endpoint takes an object, so `null` or an array is
+ * a bad request here rather than a crash in the handler.
+ */
+export async function readJson(request: Request): Promise<Record<string, unknown>> {
+  const bytes = await readBodyLimited(request, MAX_JSON_BYTES);
+  let parsed: unknown;
   try {
-    return await request.json();
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     throw badRequest("Geçersiz JSON gövdesi.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw badRequest("Geçersiz istek gövdesi.");
+  return parsed as Record<string, unknown>;
+}
+
+/** A multipart body, capped at `max` bytes before it is parsed. */
+export async function readFormLimited(request: Request, max: number): Promise<FormData> {
+  const bytes = await readBodyLimited(request, max);
+  try {
+    return await new Response(bytes, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
+  } catch {
+    throw badRequest("Form verisi okunamadı.");
   }
 }
 
@@ -94,13 +152,11 @@ export async function handle(run: () => Promise<Response>): Promise<Response> {
   }
 }
 
-/** `?before=` as a date, or null; a malformed value is a 400 rather than page one. */
-export function cursorParam(request: Request, name = "before"): Date | null {
-  const raw = new URL(request.url).searchParams.get(name);
-  if (!raw) return null;
-  const parsed = z.iso.datetime({ offset: true }).safeParse(raw);
-  if (!parsed.success) throw badRequest("Geçersiz sayfa imleci.");
-  return new Date(parsed.data);
+/** `?before=` as a page cursor, or null; a malformed value is a 400 rather than page one. */
+export function cursorParam(request: Request, name = "before"): PageCursor | null {
+  const parsed = parseCursor(new URL(request.url).searchParams.get(name));
+  if (parsed === undefined) throw badRequest("Geçersiz sayfa imleci.");
+  return parsed;
 }
 
 /** A bounded integer query parameter. */

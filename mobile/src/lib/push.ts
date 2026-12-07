@@ -47,11 +47,28 @@ async function ensureAndroidChannel(): Promise<void> {
 }
 
 /**
+ * This phone's own switch, separate from the OS permission: turning pushes
+ * off in the app must hold even though the OS still allows them. Unset means
+ * "on" so a phone that granted permission before the switch existed keeps it.
+ */
+export async function pushSwitchOn(): Promise<boolean> {
+  return (await getJson<boolean>(keys.pushEnabled)) !== false;
+}
+
+export type PushSwitchState = { on: boolean; pendingOff: boolean };
+
+export async function pushSwitchState(): Promise<PushSwitchState> {
+  return { on: await pushSwitchOn(), pendingOff: (await getJson<string>(keys.pushPendingUnregister)) !== null };
+}
+
+/**
  * Asks the OS (only after the member chose to) and registers the token.
  * Returns the resulting permission.
  */
 export async function enablePush(): Promise<PushPermission> {
   if (!Device.isDevice) return "unavailable";
+  await setJson(keys.pushEnabled, true);
+  await removeKey(keys.pushPendingUnregister);
   await ensureAndroidChannel();
   let status = await pushPermission();
   if (status === "undetermined") {
@@ -63,8 +80,14 @@ export async function enablePush(): Promise<PushPermission> {
   return status;
 }
 
-/** Re-registers on launch when permission already exists (tokens can rotate). */
+/**
+ * On launch, on return to the app and on token rotation: finishes an
+ * unregister that failed earlier, and re-registers only while this phone's
+ * switch is on and the OS allows it.
+ */
 export async function syncPushRegistration(): Promise<void> {
+  await retryPendingUnregister();
+  if (!(await pushSwitchOn())) return;
   if ((await pushPermission()) !== "granted") return;
   await ensureAndroidChannel();
   await registerCurrentToken().catch(() => {});
@@ -81,16 +104,51 @@ async function registerCurrentToken(): Promise<void> {
   await setJson(keys.pushToken, token);
 }
 
-/** Stops pushes to this phone while staying signed in (the switch in Settings). */
-export async function disablePush(): Promise<void> {
+/**
+ * Stops pushes to this phone while staying signed in (the switch in
+ * Settings). The choice is stored first, so nothing re-registers meanwhile.
+ * When the server could not be told, the token is kept and the unregister is
+ * retried later: "pending" means the server may still send until then.
+ */
+export async function disablePush(): Promise<"off" | "pending"> {
+  await setJson(keys.pushEnabled, false);
+  const token = await getJson<string>(keys.pushToken);
+  if (!token) return "off";
+  try {
+    await api("/me/push-devices", { method: "DELETE", body: { token } });
+  } catch {
+    await setJson(keys.pushPendingUnregister, token);
+    return "pending";
+  }
+  await removeKey(keys.pushToken);
+  await removeKey(keys.pushPendingUnregister);
+  return "off";
+}
+
+/** Tries a failed unregister again; true when nothing is left pending. */
+export async function retryPendingUnregister(): Promise<boolean> {
+  const token = await getJson<string>(keys.pushPendingUnregister);
+  if (!token) return true;
+  try {
+    await api("/me/push-devices", { method: "DELETE", body: { token } });
+  } catch {
+    return false;
+  }
+  await removeKey(keys.pushPendingUnregister);
+  if ((await getJson<string>(keys.pushToken)) === token) await removeKey(keys.pushToken);
+  return true;
+}
+
+/**
+ * Part of sign-out. The device switch is left as it is (it is the phone's,
+ * not the member's); the server also silences the session's devices on
+ * logout, so a failed DELETE here leaves nothing behind.
+ */
+export async function unregisterPushForSignOut(): Promise<void> {
   const token = await getJson<string>(keys.pushToken);
   if (token) await api("/me/push-devices", { method: "DELETE", body: { token } }).catch(() => {});
   await removeKey(keys.pushToken);
-}
-
-/** Part of sign-out; the server also silences the session's devices on logout. */
-export async function unregisterPushForSignOut(): Promise<void> {
-  await disablePush();
+  await removeKey(keys.pushPendingUnregister);
   await Notifications.setBadgeCountAsync(0).catch(() => {});
 }
 

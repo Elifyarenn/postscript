@@ -20,7 +20,7 @@ import { pruneDeletedPosts } from "@/services/posts";
 import { pruneResolvedReports, remindOpenReports } from "@/services/reports";
 import { pruneRemovedIllustrations } from "@/services/illustrations";
 import { processMailQueue, pruneMailJobs } from "@/services/mail-queue";
-import { dispatchPendingPushes, prunePushData } from "@/services/push";
+import { checkPushReceipts, dispatchPendingPushes, prunePushData } from "@/services/push";
 import { announceOpenedIssueWindows } from "@/services/issue-mail";
 import { verifySignedContractFiles } from "@/services/contract-integrity";
 import { reconcileAllPublicMedia } from "@/services/public-issue-media";
@@ -138,6 +138,7 @@ export const DAILY_TASKS: readonly HousekeepingTask[] = [
   { name: "process_mail_queue", run: () => processMailQueue({ budgetMs: 120_000, limit: 1000 }) },
   // Pushes that failed right after their event get their retries here (D-406)
   { name: "dispatch_pushes", run: async () => (await dispatchPendingPushes({ limit: 500 })).sent },
+  { name: "push_receipts", run: async () => (await checkPushReceipts()).delivered },
   { name: "prune_push_data", run: prunePushData },
 ];
 

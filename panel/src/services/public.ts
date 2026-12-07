@@ -388,7 +388,7 @@ export async function getPublicAuthor(penNameSlug: string) {
  * The reader's magazine screen leads with this rather than with the issue list,
  * because an article can be published before its issue is.
  */
-export async function listRecentArticles(limit = 20, rawFilter: unknown = {}) {
+export async function listRecentArticles(limit = 20, rawFilter: unknown = {}, offset = 0) {
   // A malformed filter (say, a hand-edited URL) reads as no filter, not as an error
   const parsed = articleFilterSchema.safeParse(rawFilter);
   const filter = parsed.success ? parsed.data : {};
@@ -430,8 +430,11 @@ export async function listRecentArticles(limit = 20, rawFilter: unknown = {}) {
     .leftJoin(issues, eq(articles.issueId, issues.id))
     .leftJoin(rightsGrants, signedGrantFor(articles.id))
     .where(and(...conditions))
-    .orderBy(desc(articles.publishedAt))
-    .limit(limit);
+    // A whole issue is published at one moment: the id keeps ties in one order,
+    // so the app's next page neither repeats nor skips an article
+    .orderBy(desc(articles.publishedAt), desc(articles.id))
+    .limit(limit)
+    .offset(offset);
 
   const starts = await startPagesFor(rows.map((row) => row.id));
 

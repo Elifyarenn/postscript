@@ -2479,14 +2479,19 @@ export const pushDeliveries = pgTable(
     attempts: integer("attempts").notNull().default(0),
     nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
     lastError: text("last_error"),
+    /** When Expo accepted the message (`sent`); not proof the phone got it. */
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    /** Expo's ticket, asked about later for the APNs/FCM outcome (the receipt). */
+    ticketId: text("ticket_id"),
+    receiptCheckedAt: timestamp("receipt_checked_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
+    index("push_deliveries_receipt_idx").on(t.status, t.sentAt),
     uniqueIndex("push_deliveries_event_device_unique").on(t.eventKey, t.deviceId),
     index("push_deliveries_due_idx").on(t.status, t.nextAttemptAt),
-    check("push_deliveries_status", sql`${t.status} in ('pending', 'processing', 'sent', 'failed')`),
+    check("push_deliveries_status", sql`${t.status} in ('pending', 'processing', 'sent', 'delivered', 'failed')`),
   ],
 );
 

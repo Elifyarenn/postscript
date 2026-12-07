@@ -354,11 +354,11 @@ export async function setUsername(
   return username;
 }
 
-const bioSchema = z.strictObject({
+export const bioSchema = z.strictObject({
   bio: z.string().trim().max(MAX_BIO_LENGTH, `Biyografi en fazla ${MAX_BIO_LENGTH} karakter olabilir.`),
 });
 
-const interestsSchema = z.strictObject({
+export const interestsSchema = z.strictObject({
   interests: z
     .array(z.string().trim())
     .max(MAX_INTERESTS, `En fazla ${MAX_INTERESTS} ilgi alanı seçebilirsiniz.`),

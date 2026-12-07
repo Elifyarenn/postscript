@@ -159,12 +159,28 @@ export async function registerPushDevice(
     revokedAt: null,
     updatedAt: now,
   };
-  const existing = await db
-    .update(pushDevices)
-    .set(values)
+  const [previous] = await db
+    .select({ id: pushDevices.id, userId: pushDevices.userId })
+    .from(pushDevices)
     .where(eq(pushDevices.expoToken, parsed.data.token))
-    .returning({ id: pushDevices.id, userId: pushDevices.userId });
-  if (existing[0]) return { id: existing[0].id };
+    .limit(1);
+  if (previous) {
+    if (previous.userId !== actor.id) {
+      // Another member signed in on this phone: what was still queued for the
+      // previous owner must never reach the new one
+      await db
+        .update(pushDeliveries)
+        .set({ status: "failed", lastError: "owner_changed", updatedAt: now })
+        .where(
+          and(
+            eq(pushDeliveries.deviceId, previous.id),
+            inArray(pushDeliveries.status, ["pending", "processing"]),
+          ),
+        );
+    }
+    await db.update(pushDevices).set(values).where(eq(pushDevices.id, previous.id));
+    return { id: previous.id };
+  }
 
   const [created] = await db
     .insert(pushDevices)
@@ -343,15 +359,15 @@ export async function dispatchPendingPushes({ limit = 100 }: { limit?: number } 
   const now = new Date();
   const result: PushDispatchResult = { sent: 0, retrying: 0, failed: 0 };
 
+  const isDue = () =>
+    or(
+      and(eq(pushDeliveries.status, "pending"), lte(pushDeliveries.nextAttemptAt, now)),
+      and(eq(pushDeliveries.status, "processing"), lt(pushDeliveries.updatedAt, new Date(now.getTime() - PUSH_LOCK_MS))),
+    );
   const due = await db
     .select({ id: pushDeliveries.id })
     .from(pushDeliveries)
-    .where(
-      or(
-        and(eq(pushDeliveries.status, "pending"), lte(pushDeliveries.nextAttemptAt, now)),
-        and(eq(pushDeliveries.status, "processing"), lt(pushDeliveries.updatedAt, new Date(now.getTime() - PUSH_LOCK_MS))),
-      ),
-    )
+    .where(isDue())
     .orderBy(asc(pushDeliveries.nextAttemptAt))
     .limit(limit);
   if (due.length === 0) return result;
@@ -365,11 +381,14 @@ export async function dispatchPendingPushes({ limit = 100 }: { limit?: number } 
           pushDeliveries.id,
           due.map((row) => row.id),
         ),
-        inArray(pushDeliveries.status, ["pending", "processing"]),
+        // The due test again, in the UPDATE itself: Postgres re-checks it on a
+        // row another run has just claimed, so only one run gets each row
+        isDue(),
       ),
     )
     .returning({
       id: pushDeliveries.id,
+      userId: pushDeliveries.userId,
       deviceId: pushDeliveries.deviceId,
       title: pushDeliveries.title,
       href: pushDeliveries.href,
@@ -380,9 +399,10 @@ export async function dispatchPendingPushes({ limit = 100 }: { limit?: number } 
 
   // A device signed out since queueing gets nothing
   const devices = await db
-    .select({ id: pushDevices.id, token: pushDevices.expoToken })
+    .select({ id: pushDevices.id, token: pushDevices.expoToken, userId: pushDevices.userId })
     .from(pushDevices)
-    .innerJoin(sessions, eq(pushDevices.sessionId, sessions.id))
+    // The session must still be the device owner's own
+    .innerJoin(sessions, and(eq(pushDevices.sessionId, sessions.id), eq(sessions.userId, pushDevices.userId)))
     .where(
       and(
         inArray(
@@ -395,9 +415,12 @@ export async function dispatchPendingPushes({ limit = 100 }: { limit?: number } 
       ),
     );
   const tokenOf = new Map(devices.map((device) => [device.id, device.token]));
+  const ownerOf = new Map(devices.map((device) => [device.id, device.userId]));
+  // A delivery goes only to a device its own member still holds
+  const deliverable = (row: (typeof claimed)[number]) => tokenOf.has(row.deviceId) && ownerOf.get(row.deviceId) === row.userId;
 
-  const sendable = claimed.filter((row) => tokenOf.has(row.deviceId));
-  const orphaned = claimed.filter((row) => !tokenOf.has(row.deviceId));
+  const sendable = claimed.filter(deliverable);
+  const orphaned = claimed.filter((row) => !deliverable(row));
   if (orphaned.length > 0) {
     await db
       .update(pushDeliveries)
@@ -435,7 +458,7 @@ export async function dispatchPendingPushes({ limit = 100 }: { limit?: number } 
       if (ticket.status === "ok") {
         await db
           .update(pushDeliveries)
-          .set({ status: "sent", sentAt: new Date(), lastError: null, updatedAt: new Date() })
+          .set({ status: "sent", sentAt: new Date(), ticketId: ticket.id ?? null, lastError: null, updatedAt: new Date() })
           .where(eq(pushDeliveries.id, row.id));
         result.sent += 1;
         continue;
@@ -474,6 +497,102 @@ export async function dispatchPendingPushes({ limit = 100 }: { limit?: number } 
   return result;
 }
 
+/* ------------------------------------------------------------------ */
+/* Receipts                                                            */
+/* ------------------------------------------------------------------ */
+
+/** Expo's later answer for one ticket: what APNs/FCM made of the message. */
+export type ExpoReceipt = { status: "ok" } | { status: "error"; message?: string; details?: { error?: string } };
+export type ReceiptFetcher = (ticketIds: string[]) => Promise<Record<string, ExpoReceipt>>;
+
+const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
+/** Receipts appear after a while and Expo keeps them for a day. */
+const RECEIPT_DELAY_MS = 15 * 60_000;
+const RECEIPT_TTL_MS = 24 * 3_600_000;
+
+const expoReceipts: ReceiptFetcher = async (ids) => {
+  if (!isProduction() || ids.length === 0) return {};
+  const token = env().EXPO_ACCESS_TOKEN;
+  const response = await fetch(EXPO_RECEIPTS_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ ids }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`Expo receipts HTTP ${response.status}`);
+  const body = (await response.json()) as { data?: Record<string, ExpoReceipt> };
+  return body.data ?? {};
+};
+
+let receiptOverride: ReceiptFetcher | null = null;
+
+/** Only for tests. */
+export function setReceiptFetcher(fetcher: ReceiptFetcher | null): void {
+  receiptOverride = fetcher;
+}
+
+export type ReceiptCheckResult = { delivered: number; failed: number; unknown: number };
+
+/**
+ * Asks Expo what became of accepted messages. `sent` only means Expo took
+ * the message; the receipt says whether Apple/Google did: `delivered`, or
+ * `failed` with the reason, and a dead token retires its device. A ticket
+ * whose receipt never came within Expo's day is closed as unknown.
+ */
+export async function checkPushReceipts({ limit = 1000, now = new Date() }: { limit?: number; now?: Date } = {}): Promise<ReceiptCheckResult> {
+  const result: ReceiptCheckResult = { delivered: 0, failed: 0, unknown: 0 };
+  const rows = await db
+    .select({ id: pushDeliveries.id, deviceId: pushDeliveries.deviceId, ticketId: pushDeliveries.ticketId, sentAt: pushDeliveries.sentAt })
+    .from(pushDeliveries)
+    .where(
+      and(
+        eq(pushDeliveries.status, "sent"),
+        isNull(pushDeliveries.receiptCheckedAt),
+        lte(pushDeliveries.sentAt, new Date(now.getTime() - RECEIPT_DELAY_MS)),
+      ),
+    )
+    .orderBy(asc(pushDeliveries.sentAt))
+    .limit(limit);
+  if (rows.length === 0) return result;
+
+  const ids = rows.flatMap((row) => (row.ticketId ? [row.ticketId] : []));
+  const receipts = ids.length > 0 ? await (receiptOverride ?? expoReceipts)(ids) : {};
+
+  for (const row of rows) {
+    const receipt = row.ticketId ? receipts[row.ticketId] : undefined;
+    if (!receipt) {
+      const expired = !row.ticketId || (row.sentAt && now.getTime() - row.sentAt.getTime() > RECEIPT_TTL_MS);
+      if (expired) {
+        await db.update(pushDeliveries).set({ receiptCheckedAt: now, updatedAt: now }).where(eq(pushDeliveries.id, row.id));
+        result.unknown += 1;
+      }
+      continue;
+    }
+    if (receipt.status === "ok") {
+      await db
+        .update(pushDeliveries)
+        .set({ status: "delivered", receiptCheckedAt: now, updatedAt: now })
+        .where(eq(pushDeliveries.id, row.id));
+      result.delivered += 1;
+      continue;
+    }
+    const code = (receipt.details?.error ?? "receipt_error").slice(0, 80);
+    if (code === "DeviceNotRegistered") {
+      await db.update(pushDevices).set({ revokedAt: now, updatedAt: now }).where(eq(pushDevices.id, row.deviceId));
+    }
+    await db
+      .update(pushDeliveries)
+      .set({ status: "failed", lastError: code, receiptCheckedAt: now, updatedAt: now })
+      .where(eq(pushDeliveries.id, row.id));
+    result.failed += 1;
+  }
+  return result;
+}
+
 export const PUSH_RETENTION_DAYS = 30;
 
 /** Housekeeping: delivered or abandoned rows go after 30 days, retired devices after 90. */
@@ -482,7 +601,7 @@ export async function prunePushData(now: Date = new Date()): Promise<number> {
     .delete(pushDeliveries)
     .where(
       and(
-        inArray(pushDeliveries.status, ["sent", "failed"]),
+        inArray(pushDeliveries.status, ["sent", "delivered", "failed"]),
         lt(pushDeliveries.updatedAt, new Date(now.getTime() - PUSH_RETENTION_DAYS * 86_400_000)),
       ),
     )

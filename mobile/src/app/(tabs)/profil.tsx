@@ -6,7 +6,7 @@
  */
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Stack, router } from "expo-router";
-import { Bell, Bookmark, LogOut, MessageSquareDashed, Settings, Shield } from "lucide-react-native";
+import { Bell, Bookmark, LogOut, MessageSquareDashed, Settings, Shield, Download } from "lucide-react-native";
 import { Image } from "expo-image";
 import { imageSource } from "@/api/client";
 import type { Me } from "@/api/types";
@@ -41,6 +41,7 @@ function SignedOut() {
         <Button label="Hesap oluştur" variant="secondary" onPress={() => router.push({ pathname: "/auth/register", params: { returnTo: "/profil" } })} />
       </Card>
       <Button label="Dergiyi oku" variant="ghost" onPress={() => router.navigate("/dergi")} />
+      <Button label="İndirilen sayılar" variant="ghost" onPress={() => router.push("/downloads")} />
     </ScrollView>
   );
 }
@@ -113,6 +114,7 @@ function SignedIn({ me, onRefresh }: { me: Me; onRefresh: () => Promise<void> })
           ) : null}
         </Group>
         <Group>
+          <LinkRow label="İndirilen sayılar" hint="İnternetsiz okumak için kaydedilenler" icon={<Download color={colors.rule} size={20} />} onPress={() => router.push("/downloads")} />
           <LinkRow label="Ayarlar" icon={<Settings color={colors.rule} size={20} />} onPress={() => router.push("/settings")} />
           <LinkRow label="Çıkış yap" danger icon={<LogOut color={colors.danger} size={20} />} onPress={() => void signOut()} />
         </Group>

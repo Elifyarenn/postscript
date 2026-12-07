@@ -48,7 +48,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         tokenRef.current = null;
         setToken(null);
         await deleteToken().catch(() => {});
-        await clearPrivateData();
+        const cleanup = await clearPrivateData();
+        // Store names only, never keys or contents
+        if (!cleanup.ok) console.warn(`Sign-out cleanup incomplete: ${cleanup.failures.join(", ")}`);
         queryClient.clear();
       } finally {
         signingOut.current = false;

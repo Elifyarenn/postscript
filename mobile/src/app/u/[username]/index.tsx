@@ -16,13 +16,14 @@ import { Avatar, Body, Button, Caps, Empty, ErrorState, IconButton, Loading, Not
 import { postKey, uniquePosts } from "@/components/community/cache";
 import { go, useFollow } from "@/components/community/hooks";
 import { PostCard } from "@/components/community/post-card";
+import { MagazineArticleRow } from "@/components/community/magazine-article-row";
 import { ActionSheet, Segmented, SignInGate, type SheetAction } from "@/components/community/widgets";
 import { webUrlFor } from "@/lib/links";
 import { useSession } from "@/lib/session";
 import { dayDate } from "@/lib/time";
 import { colors, fonts, space, type } from "@/theme";
 
-type Tab = ProfileTab | "about";
+type Tab = ProfileTab | "articles" | "about";
 
 export default function ProfileScreen() {
   const { username: raw } = useLocalSearchParams<{ username: string }>();
@@ -50,14 +51,15 @@ function Profile({ username }: { username: string }) {
     queryKey: ["profile", username],
     queryFn: () => api<ProfileResponse>(`/members/${encodeURIComponent(username)}`),
   });
-  const postsTab: ProfileTab = tab === "about" ? "posts" : tab;
+  const postsTab: ProfileTab = tab === "about" || tab === "articles" ? "posts" : tab;
+  const postTabOpen = tab !== "about" && tab !== "articles";
   const posts = useInfiniteQuery({
     queryKey: ["profile-posts", username, postsTab],
     queryFn: ({ pageParam }) =>
       api<ProfilePostsResponse>(`/members/${encodeURIComponent(username)}/posts`, { query: { tab: postsTab, page: pageParam } }),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.page < last.pageCount ? last.page + 1 : undefined),
-    enabled: profileQuery.isSuccess && !profileQuery.data.profile.viewerBlocked && tab !== "about",
+    enabled: profileQuery.isSuccess && !profileQuery.data.profile.viewerBlocked && postTabOpen,
   });
 
   if (profileQuery.isPending) return <Loading />;
@@ -107,6 +109,8 @@ function Profile({ username }: { username: string }) {
     { value: "posts", label: "Gönderiler" },
     { value: "replies", label: "Yanıtlar" },
     ...(profile.isSelf ? [{ value: "favorites" as Tab, label: "Beğeniler" }] : []),
+    // Only a profile an editor tied articles to has the tab (D-405)
+    ...(articles.length > 0 ? [{ value: "articles" as Tab, label: "Dergi Yazıları" }] : []),
     { value: "about", label: "Hakkında" },
   ];
   const cover = imageSource(profile.headerUrl);
@@ -175,24 +179,25 @@ function Profile({ username }: { username: string }) {
       refreshing={profileQuery.isRefetching}
       onRefresh={() => {
         void profileQuery.refetch();
-        if (tab !== "about") void posts.refetch();
+        if (postTabOpen) void posts.refetch();
       }}
       tintColor={colors.wine}
     />
   );
 
-  if (profile.viewerBlocked || tab === "about") {
+  if (profile.viewerBlocked || tab === "about" || tab === "articles") {
+    const showArticles = !profile.viewerBlocked && tab === "articles";
     return (
       <View style={{ flex: 1 }}>
         {screenOptions}
         <OfflineBanner stale />
         <FlatList
-          data={profile.viewerBlocked ? [] : articles}
+          data={showArticles ? articles : []}
           keyExtractor={(article) => article.slug}
           ListHeaderComponent={
             <View>
               {header}
-              {!profile.viewerBlocked ? (
+              {!profile.viewerBlocked && tab === "about" ? (
                 <View style={{ paddingHorizontal: space.lg, gap: space.sm, paddingBottom: space.md }}>
                   <Caps>Katılım</Caps>
                   <Body>{dayDate(profile.joinedAt)}</Body>
@@ -202,25 +207,11 @@ function Profile({ username }: { username: string }) {
                       <Body>{profile.bio}</Body>
                     </>
                   ) : null}
-                  {articles.length > 0 ? <Caps>Dergideki yazıları</Caps> : null}
                 </View>
               ) : null}
             </View>
           }
-          renderItem={({ item }) => (
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={`${item.title}, Sayı ${item.issueNumber}`}
-              onPress={() => go(`/article/${item.slug}`)}
-              style={({ pressed }) => [styles.article, pressed && { backgroundColor: colors.surface }]}
-            >
-              <Text style={styles.articleTitle}>{item.title}</Text>
-              <Text style={styles.articleMeta}>
-                Sayı {item.issueNumber} · {item.issueTitle}
-                {item.category ? ` · ${item.category}` : ""}
-              </Text>
-            </Pressable>
-          )}
+          renderItem={({ item }) => <MagazineArticleRow article={item} />}
           refreshControl={refresh}
         />
         <ActionSheet visible={menu} onClose={() => setMenu(false)} actions={actions} />
@@ -283,7 +274,4 @@ const styles = StyleSheet.create({
   countValue: { fontFamily: fonts.bodyBold, fontSize: 17, color: colors.ink },
   countLabel: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   buttons: { flexDirection: "row", gap: space.sm },
-  article: { paddingHorizontal: space.lg, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, minHeight: 56 },
-  articleTitle: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
-  articleMeta: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
 });

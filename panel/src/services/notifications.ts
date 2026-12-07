@@ -7,6 +7,7 @@
  * removed post does not live on in someone's inbox.
  */
 import "server-only";
+import { afterCursor, cursorOrder, type PageCursor } from "@/lib/page-cursor";
 import { and, count, desc, eq, isNull, lt } from "drizzle-orm";
 import { db } from "@/db/client";
 import { notifications } from "@/db/schema";
@@ -48,7 +49,7 @@ export async function notify(input: NotificationInput, executor: Executor = db):
   );
 }
 
-export async function listNotifications(actor: Actor, limit = 100, before: Date | null = null) {
+export async function listNotifications(actor: Actor, limit = 100, before: PageCursor | null = null) {
   return db
     .select({
       id: notifications.id,
@@ -60,12 +61,8 @@ export async function listNotifications(actor: Actor, limit = 100, before: Date 
       createdAt: notifications.createdAt,
     })
     .from(notifications)
-    .where(
-      before
-        ? and(eq(notifications.userId, actor.id), lt(notifications.createdAt, before))
-        : eq(notifications.userId, actor.id),
-    )
-    .orderBy(desc(notifications.createdAt))
+    .where(and(eq(notifications.userId, actor.id), afterCursor(before, notifications.createdAt, notifications.id, "n")))
+    .orderBy(...cursorOrder(notifications.createdAt, notifications.id))
     .limit(limit);
 }
 

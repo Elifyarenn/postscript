@@ -15846,6 +15846,46 @@ editörün üye yetkisi, push kuyruğu/tercihler/kayıtsız cihaz, push hatasın
 korunması, hesap silinince cihazın gitmesi, Rastgele Oku); mobil tarafta `jest` (bağlantı izin
 listesi, zaman biçimi, HTML→metin) ve `tsc --noEmit`.
 
+**Denetim düzeltmeleri (`MOBILE_APP_AUDIT.md`, yayın öncesi):**
+- *Hesap değişimi:* aynı telefonda başka üye oturum açıp jetonu kaydedince önceki sahibin
+  bekleyen push'ları `failed` (`owner_changed`) olur; gönderimde de teslimin sahibi, cihazın
+  güncel sahibi ve oturumun sahibi aynı değilse gönderilmez.
+- *Eşzamanlı gönderim:* kayıt sahiplenme `UPDATE`'i "vadesi gelmiş" koşulunu kendisi yeniden
+  sınar; Postgres aynı satırı ikinci kez kilitleyen işte koşulu tekrar değerlendirdiği için bir
+  satırı yalnızca bir çalışma alır.
+- *Expo receipt:* `sent` artık yalnızca "Expo kabul etti" demek; ticket kimliği saklanır,
+  15 dakika sonra receipt sorulur → `delivered` ya da `failed` (sebebiyle). Receipt'te
+  `DeviceNotRegistered` cihazı emekliye ayırır; 24 saatte cevap gelmezse kayıt kapatılır.
+  Yeni günlük iş `push_receipts`; `/api/cron/mail` da sorar.
+- *Migration öncesi:* `/api/cron/mail` push adımındaki hatayı yanıtında bildirir, mail işini
+  başarısız göstermez.
+- *İmleç:* akış, topluluk ve bildirim sayfaları `zaman~tür~id` imleciyle (zaman milisaniyeye
+  kesilerek, imleç SQL'de `::timestamptz` ile) sayfalanır; aynı anlı kayıtlar sayfa sınırında
+  kaybolmaz. Topluluk sayfasının imleci engellenen yazarın gönderisi elendikten sonra değil,
+  ham satırdan hesaplanır. Eski uygulamanın düz ISO imleci hâlâ okunur.
+- *Dergi yazıları:* `/magazine/articles` `offset` alır, `nextOffset` döner; aynı anda
+  yayımlanan yazılar `id` ile sabit sıralanır (web listesinde de yalnızca eşitlerin sırası
+  sabitlendi).
+- *D-405 mobilde:* `/communities/:slug` `isCategory` döner, `/communities/:slug/articles`
+  kategori yazılarını web'in kuralıyla verir; uygulama künyeyi yalnızca `authorHref`'e
+  bağlar, profil ve kategori topluluklarında ayrı "Dergi Yazıları" sekmesi var.
+- *İsteğe bağlı oturum:* yasaklı veya e-postası doğrulanmamış hesabın jetonu opsiyonel
+  uçlarda anonim sayılır.
+- *Gövde sınırı:* JSON (64 KiB) ve profil yüklemesi (4 MiB + 64 KiB) okunurken bayt bayt
+  sınırlanır; `Content-Length` olmasa da aşılınca 400. JSON gövdesi nesne değilse 400.
+- *Ayarlar:* `PATCH /me/settings` önce bütün alanları servislerin kendi şemalarıyla doğrular,
+  sonra yazar; geçersiz bir alan hiçbir şeyi kaydettirmez.
+- *Uygulama:* cihaz bazında push kapatma kalıcı (yeniden açılışta kendiliğinden kayıt yok,
+  başarısız iptal yeniden denenir); sayı indirme (çevrimdışı okuma, depolama ve silme);
+  DM ve anonim kutu taslakları güvenli depoda; okundu bilgisi listede anında.
+- `MOBILE_APP.md` D-403/D-405'e göre düzeltildi (`work_permissions` kodda yok; künye atanmış
+  profile gider; gönderi sınırı 250).
+- Migration 0077 henüz hiçbir yerde uygulanmadığından yeni kolonlarla yeniden üretildi
+  (`ticket_id`, `receipt_checked_at`, `delivered` durumu); yine yalnızca ekleme yapar.
+
+**Hâlâ açık:** gerçek Postgres'te (Neon dalı) eşzamanlı gönderim ve migration denemesi;
+gerçek cihazda APNs/FCM teslimi ve denetimin "Gerçek cihazda doğrulanacaklar" listesi.
+
 ## D-407 — Yazar olmayanın profilinde "Dergi Yazıları" sekmesi yok
 
 **Neden:** D-405 sekmeyi her profile koydu; yazar olmayan üyelerin profilinde hep boş bir

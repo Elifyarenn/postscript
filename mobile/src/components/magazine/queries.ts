@@ -3,7 +3,7 @@
  * after each good answer, and shown again (marked stale) only when the server
  * cannot be reached: a 404 or 410 must never be papered over with an old copy.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, isApiError } from "@/api/client";
 import type {
   ArticleCard,
@@ -14,6 +14,7 @@ import type {
   ReaderPayload,
 } from "@/api/magazine-types";
 import { recallPublic, rememberPublic } from "@/lib/storage";
+import { loadDownloadedIssue } from "@/lib/offline-store";
 import { useSession } from "@/lib/session";
 
 export type Cached<T> = { value: T; staleSince: string | null };
@@ -40,24 +41,49 @@ export function useIssues() {
   });
 }
 
-export function useArticles(filter: { query?: string; category?: string; limit: number }) {
-  const key = `${filter.category ?? ""}|${filter.query ?? ""}|${filter.limit}`;
-  // Only the unfiltered list is worth keeping offline; a search is a moment's question
+export type ArticlePage = { articles: ArticleCard[]; nextOffset: number | null; staleSince: string | null };
+
+const ARTICLE_PAGE = 20;
+
+/**
+ * The article list a page at a time (`offset` / `nextOffset`), with the search
+ * and category kept on every page. Only the unfiltered first page is kept for
+ * offline reading; a search is a moment's question.
+ */
+export function useArticlePages(filter: { query?: string; category?: string }) {
   const cacheable = !filter.query && !filter.category;
-  return useQuery({
-    queryKey: ["magazine", "articles", key],
-    queryFn: async () => {
-      const load = async () =>
-        (
-          await api<{ articles: ArticleCard[] }>("/magazine/articles", {
-            query: { query: filter.query, category: filter.category, limit: filter.limit },
-          })
-        ).articles;
-      return cacheable ? withOfflineCopy("articles", load) : { value: await load(), staleSince: null };
+  return useInfiniteQuery({
+    queryKey: ["magazine", "article-pages", filter.category ?? "", filter.query ?? ""],
+    queryFn: async ({ pageParam }): Promise<ArticlePage> => {
+      const load = () =>
+        api<{ articles: ArticleCard[]; nextOffset: number | null }>("/magazine/articles", {
+          query: { query: filter.query, category: filter.category, limit: ARTICLE_PAGE, offset: pageParam },
+        });
+      if (cacheable && pageParam === 0) {
+        const cached = await withOfflineCopy("articles.page0", load);
+        return { ...cached.value, staleSince: cached.staleSince };
+      }
+      return { ...(await load()), staleSince: null };
     },
-    placeholderData: (previous) => previous,
+    initialPageParam: 0,
+    // An offline copy of page one has no trustworthy continuation
+    getNextPageParam: (last) => (last.staleSince ? undefined : (last.nextOffset ?? undefined)),
     staleTime: 60_000,
   });
+}
+
+/** The pages as one list; an article that moved between pages appears once. */
+export function flattenArticlePages(pages: readonly { articles: readonly ArticleCard[] }[] | undefined): ArticleCard[] {
+  const seen = new Set<string>();
+  const list: ArticleCard[] = [];
+  for (const page of pages ?? []) {
+    for (const article of page.articles) {
+      if (seen.has(article.slug)) continue;
+      seen.add(article.slug);
+      list.push(article);
+    }
+  }
+  return list;
 }
 
 export function useCategories() {
@@ -84,7 +110,12 @@ export function useIssue(number: number) {
 export function useReader(number: number) {
   return useQuery({
     queryKey: ["magazine", "reader", number],
-    queryFn: () => withOfflineCopy(`reader.${number}`, () => api<ReaderPayload>(`/magazine/issues/${number}/reader`)),
+    queryFn: async (): Promise<Cached<ReaderPayload> & { downloaded?: boolean }> => {
+      // A downloaded issue reads from this phone, pictures included
+      const saved = await loadDownloadedIssue(number);
+      if (saved) return { value: saved.payload, staleSince: null, downloaded: true };
+      return withOfflineCopy(`reader.${number}`, () => api<ReaderPayload>(`/magazine/issues/${number}/reader`));
+    },
     enabled: Number.isInteger(number) && number > 0,
     staleTime: 5 * 60_000,
   });

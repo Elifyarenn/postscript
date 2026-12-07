@@ -126,7 +126,8 @@ function ArticleView({
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["bookmarks"] }),
   });
 
-  const authorRoute = article.author?.slug ? `/author/${article.author.slug}` : appRouteFor(article.authorHref);
+  // The byline links only where the server says (the assigned community profile, D-405); never the pen-name page
+  const authorRoute = appRouteFor(article.authorHref);
   const meta = [article.category, dayDate(article.publishedAt)].filter(Boolean).join(" · ");
 
   const share = () => void Share.share({ title: article.title, message: `${article.title}\n${webUrlFor({ kind: "article", id: article.slug })}` });

@@ -146,6 +146,8 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 export function imageSource(path: string | null | undefined): { uri: string; headers?: Record<string, string> } | null {
   if (!path) return null;
   if (/^https:\/\//.test(path)) return { uri: path };
+  // A downloaded issue's picture (offline-store.ts) is already on this phone
+  if (path.startsWith("file://")) return { uri: path };
   // Profile pictures sit behind a session: the mobile route serves them to a bearer token
   const media = /^\/api\/media\/([0-9a-f-]{36})$/.exec(path);
   if (media) {

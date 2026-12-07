@@ -8,6 +8,7 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router
 import { Share2 } from "lucide-react-native";
 import type { ReaderPosition } from "@/api/magazine-types";
 import { IssueCover } from "@/components/magazine/cards";
+import { IssueDownload } from "@/components/magazine/issue-download";
 import { useIssue, useIssues } from "@/components/magazine/queries";
 import { Button, Empty, ErrorState, IconButton, Loading, OfflineBanner } from "@/components/ui";
 import { webUrlFor } from "@/lib/links";
@@ -84,6 +85,8 @@ export default function IssueScreen() {
               />
             ) : null}
           </View>
+
+          <IssueDownload issue={number} />
 
           <Text accessibilityRole="header" style={type.title}>
             İçindekiler

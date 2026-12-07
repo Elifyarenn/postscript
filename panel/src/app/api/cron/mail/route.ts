@@ -15,7 +15,7 @@ import { unauthorized } from "@/lib/errors";
 import { processMailQueue } from "@/services/mail-queue";
 import { announceOpenedIssueWindows } from "@/services/issue-mail";
 import { remindOpenReports } from "@/services/reports";
-import { dispatchPendingPushes } from "@/services/push";
+import { checkPushReceipts, dispatchPendingPushes } from "@/services/push";
 
 // Two sends a second leave room for about 400 mails in one run
 export const maxDuration = 300;
@@ -32,7 +32,17 @@ export async function GET(request: Request) {
   const reportReminders = await remindOpenReports();
   // Counts only: the response is kept in Vercel's logs
   const result = await processMailQueue({ budgetMs: 240_000, limit: 1000 });
-  // The outside scheduler's frequent run also retries pushes (D-406)
-  const pushes = await dispatchPendingPushes({ limit: 500 });
+  // The outside scheduler's frequent run also retries pushes and reads their
+  // receipts (D-406). Mail is already done by now: a push failure (say, before
+  // migration 0077 is applied) is reported here and must not fail the mail run
+  let pushes: { sent: number; retrying: number; failed: number; delivered: number; receiptFailed: number } | { error: string };
+  try {
+    const sending = await dispatchPendingPushes({ limit: 500 });
+    const receipts = await checkPushReceipts();
+    pushes = { ...sending, delivered: receipts.delivered, receiptFailed: receipts.failed };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "push failed";
+    pushes = { error: (reason.split(String.fromCharCode(10))[0] ?? "").slice(0, 120) };
+  }
   return NextResponse.json({ ok: true, announced, reportReminders, pushes, ...result }, { headers: { "cache-control": "no-store" } });
 }

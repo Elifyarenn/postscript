@@ -1,10 +1,13 @@
 /**
  * GET /api/mobile/v1/communities/:slug?before= — a community and a page of its
  * posts. An archived community answers with `archived: true` and no posts.
+ * `isCategory` says whether the "Dergi Yazıları" tab exists (D-405); its list
+ * is GET …/articles.
  */
 import { cursorParam, handle, intParam, privateJson, requireMobileAuth, type Params } from "@/lib/mobile-api";
 import { getCommunity } from "@/services/communities";
-import { listCommunityPosts } from "@/services/posts";
+import { isCategoryCommunity } from "@/services/article-profiles";
+import { listCommunityPostsPage } from "@/services/posts";
 import { toPostDto } from "@/services/mobile";
 
 export async function GET(request: Request, { params }: Params<"slug">) {
@@ -12,14 +15,10 @@ export async function GET(request: Request, { params }: Params<"slug">) {
     const { user } = await requireMobileAuth(request);
     const { slug } = await params;
     const community = await getCommunity({ ...user }, slug);
-    if (community.archived) return privateJson({ community, posts: [], nextCursor: null });
+    const isCategory = await isCategoryCommunity(community.name);
+    if (community.archived) return privateJson({ community, isCategory, posts: [], nextCursor: null });
     const limit = intParam(request, "limit", 20, 5, 50);
-    const posts = await listCommunityPosts({ ...user }, community.id, limit, cursorParam(request));
-    const last = posts[posts.length - 1];
-    return privateJson({
-      community,
-      posts: posts.map(toPostDto),
-      nextCursor: posts.length === limit && last ? new Date(last.createdAt).toISOString() : null,
-    });
+    const page = await listCommunityPostsPage({ ...user }, community.id, limit, cursorParam(request));
+    return privateJson({ community, isCategory, posts: page.posts.map(toPostDto), nextCursor: page.nextCursor });
   });
 }

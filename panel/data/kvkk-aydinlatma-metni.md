@@ -195,10 +195,14 @@ Ana sayfadaki müzik çaları yalnızca üyelere açılır; üye olmayan ziyaret
 
 
 Mobil uygulama çerez kullanmaz. Oturum anahtarınız cihazınızın güvenli deposunda
-(iOS Keychain, Android Keystore) tutulur ve oturumu kapattığınızda silinir. Dergi
-okuma konumunuz, okuma tercihleriniz ve gönderilmemiş taslaklarınız yalnızca
-cihazınızda saklanır, sunucuya gönderilmez; oturumu kapattığınızda kişisel
-önbellek temizlenir.
+(iOS Keychain, Android Keystore) tutulur ve oturumu kapattığınızda silinir. Gönderilmemiş
+özel mesaj ve anonim mesaj taslaklarınız da aynı güvenli depoda; gönderi, yanıt ve yorum
+taslaklarınız uygulamanın cihazdaki deposunda durur. Dergi okuma konumunuz, okuma
+tercihleriniz, bu cihaz için bildirim açık/kapalı tercihiniz ve çevrimdışı okumak için
+indirdiğiniz sayılar (herkese açık dergi sayfaları) da yalnızca cihazınızda saklanır,
+sunucuya gönderilmez. Oturumu kapattığınızda taslaklar ve size ait önbellek silinir;
+indirilen sayıları uygulamadaki "İndirilen sayılar" ekranından silebilirsiniz.
+
 ## 6. Kişisel verilerin aktarılması
 
 ### 6.1. Yurt içi

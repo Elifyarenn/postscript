@@ -11,7 +11,19 @@ import { createSession } from "@/lib/auth/session";
 import { enableTotp } from "@/services/two-factor";
 import { followMember, setUsername } from "@/services/social";
 import { sendDirectMessage } from "@/services/direct-messages";
-import { dispatchPendingPushes, setPushSender, type ExpoMessage } from "@/services/push";
+import { checkPushReceipts, dispatchPendingPushes, setPushSender, setReceiptFetcher, type ExpoMessage } from "@/services/push";
+import { notify } from "@/services/notifications";
+import { GET as notificationsRoute } from "@/app/api/mobile/v1/notifications/route";
+import { PATCH as patchSettings } from "@/app/api/mobile/v1/me/settings/route";
+import { GET as articleRoute } from "@/app/api/mobile/v1/magazine/articles/[slug]/route";
+import { articles, issues, users, writerAreas } from "@/db/schema";
+import { GET as articleList } from "@/app/api/mobile/v1/magazine/articles/route";
+import { GET as communityArticles } from "@/app/api/mobile/v1/communities/[slug]/articles/route";
+import { GET as communityRoute } from "@/app/api/mobile/v1/communities/[slug]/route";
+import { createCommunity } from "@/services/communities";
+import { repostPost } from "@/services/posts";
+import { postReposts } from "@/db/schema";
+import { testIssueId } from "../helpers/factories";
 import { setBackgroundRunner } from "@/lib/background";
 import { anonymiseUser } from "@/services/users";
 import { POST as login } from "@/app/api/mobile/v1/auth/login/route";
@@ -26,6 +38,7 @@ import { GET as moderationQueue } from "@/app/api/mobile/v1/moderation/reports/r
 import { GET as random } from "@/app/api/mobile/v1/magazine/random/route";
 import { GET as mediaRoute } from "@/app/api/mobile/v1/media/[id]/route";
 import { POST as report } from "@/app/api/mobile/v1/reports/route";
+import { optionalMobileAuth } from "@/lib/mobile-api";
 import { resetTables, setupTestDatabase, teardownTestDatabase } from "../helpers/db";
 import { actorOf, createUser, noMeta, TEST_PASSWORD } from "../helpers/factories";
 
@@ -50,6 +63,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   setPushSender(null);
+  setReceiptFetcher(null);
   setBackgroundRunner(null);
   await teardownTestDatabase();
 });
@@ -342,5 +356,270 @@ describe("member reports (D-406)", () => {
       call("/reports", { method: "POST", token, body: { targetType: "member", targetUsername: "nobody", category: "spam" } }),
     );
     expect(missing.status).toBe(404);
+  });
+});
+
+async function phone(user: User, expoToken = TOKEN): Promise<string> {
+  const token = await signIn(user);
+  const response = await registerDevice(call("/me/push-devices", { method: "POST", token, body: { token: expoToken, platform: "ios" } }));
+  expect(response.status).toBe(201);
+  return token;
+}
+
+describe("push safety (audit, D-406)", () => {
+  it("never delivers the previous owner's queued push after an account switch on the same phone", async () => {
+    const ada = await member("ada");
+    const lunae = await member("lunae");
+    const zeki = await member("zeki");
+    await phone(ada);
+    await followMember(actorOf(lunae), "ada");
+    expect(await db.select().from(pushDeliveries)).toHaveLength(1);
+
+    // zeki signs in on the same phone before the queue ran
+    await phone(zeki);
+    const result = await dispatchPendingPushes();
+    expect(result.sent).toBe(0);
+    expect(sent).toHaveLength(0);
+    const [row] = await db.select().from(pushDeliveries);
+    expect(row!.status).toBe("failed");
+    expect(row!.lastError).toBe("owner_changed");
+  });
+
+  it("sends a row once when two runs overlap", async () => {
+    const ada = await member("ada");
+    const lunae = await member("lunae");
+    await phone(ada);
+    await followMember(actorOf(lunae), "ada");
+    const [first, second] = await Promise.all([dispatchPendingPushes(), dispatchPendingPushes()]);
+    expect(first.sent + second.sent).toBe(1);
+    expect(sent.flat()).toHaveLength(1);
+  });
+
+  it("follows Expo receipts: delivered, a dead token retired, an unanswered ticket closed", async () => {
+    const ada = await member("ada");
+    const lunae = await member("lunae");
+    await phone(ada);
+    await followMember(actorOf(lunae), "ada");
+    await dispatchPendingPushes();
+    const [accepted] = await db.select().from(pushDeliveries);
+    expect(accepted!.status).toBe("sent");
+    expect(accepted!.ticketId).toBe("ticket");
+
+    // Too early: receipts are asked for only after a quarter of an hour
+    setReceiptFetcher(async () => ({ ticket: { status: "ok" } }));
+    expect((await checkPushReceipts()).delivered).toBe(0);
+
+    const later = new Date(Date.now() + 20 * 60_000);
+    setReceiptFetcher(async () => ({ ticket: { status: "error", details: { error: "DeviceNotRegistered" } } }));
+    expect((await checkPushReceipts({ now: later })).failed).toBe(1);
+    const [failed] = await db.select().from(pushDeliveries);
+    expect(failed!.status).toBe("failed");
+    expect(failed!.lastError).toBe("DeviceNotRegistered");
+    const [device] = await db.select().from(pushDevices);
+    expect(device!.revokedAt).not.toBeNull();
+  });
+
+  it("marks a delivery delivered when the receipt is ok, and closes one Expo never answered", async () => {
+    const ada = await member("ada");
+    const lunae = await member("lunae");
+    await phone(ada);
+    await followMember(actorOf(lunae), "ada");
+    await dispatchPendingPushes();
+    setReceiptFetcher(async () => ({ ticket: { status: "ok" } }));
+    expect((await checkPushReceipts({ now: new Date(Date.now() + 20 * 60_000) })).delivered).toBe(1);
+    expect((await db.select().from(pushDeliveries))[0]!.status).toBe("delivered");
+
+    await db.update(pushDeliveries).set({ status: "sent", receiptCheckedAt: null });
+    setReceiptFetcher(async () => ({}));
+    expect((await checkPushReceipts({ now: new Date(Date.now() + 25 * 3_600_000) })).unknown).toBe(1);
+  });
+});
+
+describe("cursor pages with equal timestamps (audit)", () => {
+  it("returns every notification once even when they share a moment", async () => {
+    const ada = await member("ada");
+    const token = await signIn(ada);
+    for (let index = 0; index < 5; index += 1) {
+      await notify({ userId: ada.id, kind: "social.follow", title: `n${index}`, href: null });
+    }
+    await db.update(notifications).set({ createdAt: new Date("2026-12-01T10:00:00.000Z") });
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let guard = 0; guard < 5; guard += 1) {
+      const path = `/notifications?limit=5${cursor ? `&before=${encodeURIComponent(cursor)}` : ""}`;
+      // limit has a floor of 5; page by 5 over 7 rows below
+      const response = await notificationsRoute(call(path, { token }));
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { notifications: { id: string }[]; nextCursor: string | null };
+      seen.push(...body.notifications.map((item) => item.id));
+      cursor = body.nextCursor;
+      if (!cursor) break;
+    }
+    expect(seen).toHaveLength(5);
+    expect(new Set(seen).size).toBe(5);
+  });
+
+  it("pages across a tie at the page edge without losing rows", async () => {
+    const ada = await member("ada");
+    const token = await signIn(ada);
+    for (let index = 0; index < 7; index += 1) {
+      await notify({ userId: ada.id, kind: "social.follow", title: `n${index}`, href: null });
+    }
+    // All seven share one microsecond-precise moment
+    await db.update(notifications).set({ createdAt: new Date("2026-12-01T10:00:00.123Z") });
+    const first = (await (await notificationsRoute(call("/notifications?limit=5", { token }))).json()) as {
+      notifications: { id: string }[];
+      nextCursor: string;
+    };
+    expect(first.notifications).toHaveLength(5);
+    const second = (await (
+      await notificationsRoute(call(`/notifications?limit=5&before=${encodeURIComponent(first.nextCursor)}`, { token }))
+    ).json()) as { notifications: { id: string }[]; nextCursor: string | null };
+    expect(second.notifications).toHaveLength(2);
+    expect(new Set([...first.notifications, ...second.notifications].map((item) => item.id)).size).toBe(7);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it("refuses a malformed cursor", async () => {
+    const token = await signIn(await member("ada"));
+    expect((await notificationsRoute(call("/notifications?before=yesterday", { token }))).status).toBe(400);
+  });
+});
+
+describe("request bodies and settings (audit)", () => {
+  it("refuses an oversized body even without a length header", async () => {
+    const token = await signIn(await member("ada"));
+    const big = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(JSON.stringify({ bio: "x".repeat(70_000) })));
+        controller.close();
+      },
+    });
+    const request = new Request(`${BASE}/me/settings`, {
+      method: "PATCH",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: big,
+      // @ts-expect-error Node's fetch needs this for a stream body
+      duplex: "half",
+    });
+    expect(request.headers.get("content-length")).toBeNull();
+    expect((await patchSettings(request)).status).toBe(400);
+  });
+
+  it("refuses a null body instead of crashing", async () => {
+    const token = await signIn(await member("ada"));
+    expect((await patchSettings(call("/me/settings", { method: "PATCH", token, body: null }))).status).toBe(400);
+  });
+
+  it("saves nothing when one of several settings is invalid", async () => {
+    const ada = await member("ada");
+    const token = await signIn(ada);
+    const response = await patchSettings(
+      call("/me/settings", { method: "PATCH", token, body: { bio: "Yeni biyografi", dmPolicy: "herkes-degil" } }),
+    );
+    expect(response.status).toBe(400);
+    const [row] = await db.select({ bio: users.bio }).from(users).where(eq(users.id, ada.id));
+    expect(row!.bio).not.toBe("Yeni biyografi");
+  });
+});
+
+describe("optional sessions (audit)", () => {
+  it("treats a banned or unverified member as a visitor, not as a member", async () => {
+    const ada = await member("ada");
+    const token = await signIn(ada);
+    const request = () => call("/magazine/articles/x", { token });
+    expect(await optionalMobileAuth(request())).not.toBeNull();
+
+    await db.update(users).set({ isBanned: true }).where(eq(users.id, ada.id));
+    expect(await optionalMobileAuth(request())).toBeNull();
+
+    await db.update(users).set({ isBanned: false, emailVerifiedAt: null }).where(eq(users.id, ada.id));
+    expect(await optionalMobileAuth(request())).toBeNull();
+  });
+});
+
+describe("magazine lists (audit)", () => {
+  async function publish(count: number, category: string) {
+    const issueId = await testIssueId();
+    await db.update(issues).set({ status: "published", publishedAt: new Date() }).where(eq(issues.id, issueId));
+    const author = await createUser({ role: "writer" });
+    const at = new Date("2026-12-01T10:00:00.000Z");
+    for (let index = 0; index < count; index += 1) {
+      await db.insert(articles).values({
+        issueId,
+        title: `Yazı ${index}`,
+        slug: `yazi-${index}`,
+        category,
+        status: "published",
+        authorId: author.id,
+        // A whole issue goes out at one moment
+        publishedAt: at,
+      });
+    }
+  }
+
+  it("pages articles by offset without repeats when they share a publish time", async () => {
+    await publish(5, "Psikoloji");
+    const slugs: string[] = [];
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const response = await articleList(call(`/magazine/articles?limit=2&offset=${offset}&category=Psikoloji`));
+      const body = (await response.json()) as { articles: { slug: string }[]; nextOffset: number | null };
+      slugs.push(...body.articles.map((row) => row.slug));
+      offset = body.nextOffset;
+    }
+    expect(slugs).toHaveLength(5);
+    expect(new Set(slugs).size).toBe(5);
+  });
+
+  it("gives a category community its Dergi Yazıları list, and refuses it elsewhere", async () => {
+    await publish(2, "Psikoloji");
+    await db.insert(writerAreas).values({ name: "Psikoloji" }).onConflictDoNothing();
+    const admin = await createUser({ role: "admin" });
+    const category = await createCommunity(actorOf(admin), { name: "Psikoloji" }, noMeta);
+    const other = await createCommunity(actorOf(admin), { name: "Kitap Kulübü" }, noMeta);
+    const token = await signIn(await member("ada"));
+
+    const head = (await (await communityRoute(call(`/communities/${category.slug}`, { token }), params({ slug: category.slug }))).json()) as {
+      isCategory: boolean;
+    };
+    expect(head.isCategory).toBe(true);
+    const list = await communityArticles(call(`/communities/${category.slug}/articles`, { token }), params({ slug: category.slug }));
+    expect(list.status).toBe(200);
+    expect(((await list.json()) as { articles: unknown[] }).articles).toHaveLength(2);
+
+    const none = await communityArticles(call(`/communities/${other.slug}/articles`, { token }), params({ slug: other.slug }));
+    expect(none.status).toBe(404);
+  });
+});
+
+describe("feed cursor across posts and reposts (audit)", () => {
+  it("returns every post and repost once when they share one moment", async () => {
+    const ada = await member("ada");
+    const lunae = await member("lunae");
+    const zeki = await member("zeki");
+    await followMember(actorOf(ada), "lunae");
+    // Inserted directly: the posting rate limit is not what this test is about
+    for (let index = 0; index < 6; index += 1) await db.insert(posts).values({ authorId: lunae.id, body: `gönderi ${index}` });
+    const [outside] = await db.insert(posts).values({ authorId: zeki.id, body: "dışarıdan" }).returning();
+    await repostPost(actorOf(lunae), outside!.id);
+    const moment = new Date("2026-12-01T10:00:00.456Z");
+    await db.update(posts).set({ createdAt: moment });
+    await db.update(postReposts).set({ createdAt: moment });
+
+    const token = await signIn(ada);
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    for (let guard = 0; guard < 5; guard += 1) {
+      const response = await feed(call(`/feed?limit=5${cursor ? `&before=${encodeURIComponent(cursor)}` : ""}`, { token }));
+      const body = (await response.json()) as { posts: { id: string }[]; nextCursor: string | null };
+      ids.push(...body.posts.map((post) => post.id));
+      cursor = body.nextCursor;
+      if (!cursor) break;
+    }
+    // Six of lunae's posts and zeki's post through lunae's repost
+    expect(ids).toHaveLength(7);
+    expect(new Set(ids).size).toBe(7);
   });
 });

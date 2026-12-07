@@ -1,5 +1,6 @@
 /** GET /api/mobile/v1/notifications?before= — the inbox, a page at a time. */
 import { cursorParam, handle, intParam, privateJson, requireMobileAuth } from "@/lib/mobile-api";
+import { encodeCursor } from "@/lib/page-cursor";
 import { listNotifications, unreadNotificationCount } from "@/services/notifications";
 
 export async function GET(request: Request) {
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
     return privateJson({
       notifications: items,
       unread,
-      nextCursor: items.length === limit && last ? last.createdAt.toISOString() : null,
+      nextCursor: items.length === limit && last ? encodeCursor(last.createdAt, "n", last.id) : null,
     });
   });
 }

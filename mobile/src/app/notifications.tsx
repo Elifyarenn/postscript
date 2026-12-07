@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Stack } from "expo-router";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { AtSign, Bell, Heart, MessageCircle, Settings, ShieldAlert, UserPlus } from "lucide-react-native";
 import { api } from "@/api/client";
 import type { NotificationItem, NotificationsPage } from "@/api/types";
@@ -57,7 +57,24 @@ function Inbox() {
     if (!query.isSuccess || marked.current || unread === 0) return;
     marked.current = true;
     api("/notifications/read", { method: "POST" })
-      .then(() => void client.invalidateQueries({ queryKey: ["me"] }))
+      .then(() => {
+        // The rows on screen turn read at once, not only after the next refetch
+        const readAt = new Date().toISOString();
+        client.setQueryData<InfiniteData<NotificationsPage, string | null>>(["notifications"], (current) =>
+          current
+            ? {
+                ...current,
+                pages: current.pages.map((page) => ({
+                  ...page,
+                  unread: 0,
+                  notifications: page.notifications.map((item) => (item.readAt ? item : { ...item, readAt })),
+                })),
+              }
+            : current,
+        );
+        void client.invalidateQueries({ queryKey: ["notifications"] });
+        void client.invalidateQueries({ queryKey: ["me"] });
+      })
       .catch(() => {
         // Leave the badge as it is; the next visit tries again
         marked.current = false;

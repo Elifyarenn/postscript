@@ -10,7 +10,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { api, errorMessage } from "@/api/client";
 import type { Post } from "@/api/types";
-import { getJson, keys, removeKey, setJson } from "@/lib/storage";
+import { deleteDraft, readDraft, writeDraft } from "@/lib/storage";
 import { patchPostsIn, removePostIn, togglePatch, type PostPatch } from "./cache";
 
 /** expo-router's typed hrefs are generated at build time; our paths are checked by links.ts. */
@@ -148,11 +148,12 @@ export function useFollow() {
 export function useDraft(scope: string) {
   const [text, setText] = useState("");
   const [loaded, setLoaded] = useState(false);
-  const key = keys.draft(scope);
+  // Message and anonymous-box drafts go to the keystore (see storage.ts)
+  const key = scope;
 
   useEffect(() => {
     let cancelled = false;
-    getJson<string>(key).then((saved) => {
+    readDraft(key).then((saved) => {
       if (cancelled) return;
       if (saved) setText(saved);
       setLoaded(true);
@@ -165,15 +166,15 @@ export function useDraft(scope: string) {
   useEffect(() => {
     if (!loaded) return;
     const timer = setTimeout(() => {
-      if (text.trim()) void setJson(key, text);
-      else void removeKey(key);
+      if (text.trim()) void writeDraft(key, text);
+      else void deleteDraft(key);
     }, 400);
     return () => clearTimeout(timer);
   }, [text, loaded, key]);
 
   const clear = useCallback(() => {
     setText("");
-    void removeKey(key);
+    void deleteDraft(key);
   }, [key]);
 
   return { text, setText, clear, loaded };

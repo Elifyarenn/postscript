@@ -8,14 +8,16 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { media, users, type Role } from "@/db/schema";
 import { canModerateCommunity, hasRole, type Actor } from "@/lib/auth/rbac";
-import { notFound } from "@/lib/errors";
+import { badRequest, notFound } from "@/lib/errors";
 import { getStorage } from "@/lib/storage";
 import { currentKvkk, needsKvkkNotice } from "@/services/kvkk";
 import { isIssuePageMedia } from "@/services/media";
 import { unreadNotificationCount } from "@/services/notifications";
 import { unreadConversationCount } from "@/services/direct-messages";
 import { isProfileImage } from "@/services/profile-images";
-import { getMemberSettings } from "@/services/social";
+import { bioSchema, getMemberSettings, interestsSchema, setBio, setInterests, setUsername, usernameSchema } from "@/services/social";
+import { dmPolicySchema, readReceiptsSchema, setDirectMessagePolicy, setReadReceipts } from "@/services/direct-messages";
+import type { RequestMeta } from "@/services/auth";
 import type { PostView } from "@/services/posts";
 
 /** The role as stored, not as `withoutUnprovenStaffRights` lowered it for this request. */
@@ -125,4 +127,34 @@ export async function memberIdForReport(username: unknown): Promise<string> {
     .limit(1);
   if (!row) throw notFound("Üye bulunamadı.");
   return row.id;
+}
+
+/**
+ * The app's settings save (PATCH /me/settings). Every field sent is checked
+ * against its service's own schema before anything is written, so a bad
+ * value refuses the whole request instead of leaving the earlier fields saved.
+ * The handle goes first: it is the only write that can still be refused after
+ * validation (taken meanwhile), and nothing has changed when it is.
+ */
+export async function applyMobileSettings(actor: Actor, body: Record<string, unknown>, meta: RequestMeta): Promise<void> {
+  const known = ["username", "interests", "bio", "dmPolicy", "readReceipts"];
+  const unknown = Object.keys(body).filter((key) => !known.includes(key));
+  if (unknown.length > 0) throw badRequest("Bilinmeyen ayar.", Object.fromEntries(unknown.map((key) => [key, ["Bilinmeyen ayar."]])));
+
+  const fields: Record<string, string[]> = {};
+  const check = (key: string, ok: boolean) => {
+    if (!ok) fields[key] = ["Geçersiz değer."];
+  };
+  if ("username" in body) check("username", usernameSchema.safeParse({ username: body.username }).success);
+  if ("interests" in body) check("interests", interestsSchema.safeParse({ interests: body.interests }).success);
+  if ("bio" in body) check("bio", bioSchema.safeParse({ bio: body.bio }).success);
+  if ("dmPolicy" in body) check("dmPolicy", dmPolicySchema.safeParse({ dmPolicy: body.dmPolicy }).success);
+  if ("readReceipts" in body) check("readReceipts", readReceiptsSchema.safeParse({ enabled: body.readReceipts }).success);
+  if (Object.keys(fields).length > 0) throw badRequest("Ayarlar kaydedilmedi; işaretli alanları düzeltin.", fields);
+
+  if ("username" in body) await setUsername(actor, { username: body.username }, meta);
+  if ("interests" in body) await setInterests(actor, { interests: body.interests });
+  if ("bio" in body) await setBio(actor, { bio: body.bio });
+  if ("dmPolicy" in body) await setDirectMessagePolicy(actor, { dmPolicy: body.dmPolicy });
+  if ("readReceipts" in body) await setReadReceipts(actor, { enabled: body.readReceipts });
 }

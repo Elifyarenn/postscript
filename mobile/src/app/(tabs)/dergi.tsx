@@ -11,19 +11,15 @@ import type { ArticleCard } from "@/api/magazine-types";
 import { BellButton, Wordmark } from "@/components/header-actions";
 import { ArticleRow, CategoryChip, IssueCover, SectionHeading } from "@/components/magazine/cards";
 import { useRandomRead } from "@/components/magazine/actions";
-import { useArticles, useCategories, useIssues } from "@/components/magazine/queries";
+import { flattenArticlePages, useArticlePages, useCategories, useIssues } from "@/components/magazine/queries";
 import { Body, Button, Empty, ErrorState, IconButton, Loading, Notice, OfflineBanner } from "@/components/ui";
 import { colors, fonts, hitSize, radius, space, type } from "@/theme";
-
-const FIRST_PAGE = 20;
-const MAX_PAGE = 50;
 
 export default function MagazineHome() {
   const { width } = useWindowDimensions();
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState(false);
   const filtered = query !== "" || category !== null;
 
   // A short pause before searching, so each keystroke is not a request
@@ -32,18 +28,17 @@ export default function MagazineHome() {
     return () => clearTimeout(timer);
   }, [draft]);
 
-  // A search or a category shows the full list; the front page starts short
-  const limit = filtered || expanded ? MAX_PAGE : FIRST_PAGE;
-
   const issues = useIssues();
   const categories = useCategories();
-  const articles = useArticles({ query: query || undefined, category: category ?? undefined, limit });
+  const articles = useArticlePages({ query: query || undefined, category: category ?? undefined });
   const random = useRandomRead();
 
   const latest = issues.data?.value[0] ?? null;
-  const list: ArticleCard[] = articles.data?.value ?? [];
-  const stale = Boolean(issues.data?.staleSince || articles.data?.staleSince);
-  const canLoadMore = !filtered && limit < MAX_PAGE && list.length >= limit;
+  const list: ArticleCard[] = flattenArticlePages(articles.data?.pages);
+  const stale = Boolean(issues.data?.staleSince || articles.data?.pages[0]?.staleSince);
+  const loadMore = () => {
+    if (articles.hasNextPage && !articles.isFetchingNextPage) void articles.fetchNextPage();
+  };
   const coverWidth = Math.min(220, Math.round(width * 0.42));
 
   const clear = () => {
@@ -175,12 +170,16 @@ export default function MagazineHome() {
             <Empty title="Henüz yayımlanmış yazı yok" />
           )
         }
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         ListFooterComponent={
-          canLoadMore ? (
-            <Button label="Daha fazla yazı" variant="secondary" loading={articles.isFetching} onPress={() => setExpanded(true)} style={{ marginTop: space.lg }} />
-          ) : list.length && filtered && list.length >= MAX_PAGE ? (
-            <Body muted style={{ marginTop: space.lg }}>
-              İlk {MAX_PAGE} sonuç gösteriliyor; aramayı daraltın.
+          articles.isFetchingNextPage ? (
+            <Loading label="Daha fazla yazı yükleniyor" />
+          ) : articles.isFetchNextPageError ? (
+            <Button label="Daha fazlasını yüklemeyi tekrar dene" variant="secondary" onPress={loadMore} style={{ marginTop: space.lg }} />
+          ) : list.length > 0 && !articles.hasNextPage ? (
+            <Body muted style={{ marginTop: space.lg, textAlign: "center" }}>
+              {filtered ? "Bütün sonuçlar bu kadar." : "Bütün yazılar bu kadar."}
             </Body>
           ) : undefined
         }

@@ -66,16 +66,121 @@ export const keys = {
   draft: (scope: string) => `${PRIVATE_PREFIX}draft.${scope}`,
   pushToken: `${PRIVATE_PREFIX}push.token`,
   pushAsked: `${PUBLIC_PREFIX}push.asked`,
+  /**
+   * This phone's own push switch. Public on purpose: it belongs to the device,
+   * not the member, so a sign-out and the next sign-in keep the choice.
+   */
+  pushEnabled: `${PUBLIC_PREFIX}push.enabled`,
+  /** A server-side unregister that failed and is retried: the token it was for. */
+  pushPendingUnregister: `${PUBLIC_PREFIX}push.pendingUnregister`,
 };
 
-export async function clearPrivateData(): Promise<void> {
+/* Drafts ---------------------------------------------------------------- */
+
+/**
+ * Private messages and anonymous-box text are kept in the keystore, not in
+ * plain AsyncStorage; post, reply and comment drafts are public-bound text
+ * and may stay in AsyncStorage.
+ */
+export function isSensitiveDraft(scope: string): boolean {
+  return scope === "anon" || scope.startsWith("dm.");
+}
+
+/** Keystore values should stay small; a longer draft lives only in memory. */
+export const MAX_SECURE_DRAFT_CHARS = 2000;
+
+const SECURE_DRAFT_INDEX = "ps.draft.index";
+
+/** Keystore keys allow letters, digits, dot, dash and underscore only. */
+export function secureDraftKey(scope: string): string {
+  return `ps.draft.${scope.replace(/[^A-Za-z0-9._-]/g, "_")}`;
+}
+
+async function readDraftIndex(): Promise<string[]> {
+  try {
+    const raw = await SecureStore.getItemAsync(SECURE_DRAFT_INDEX);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeDraftIndex(index: string[]): Promise<void> {
+  if (index.length === 0) await SecureStore.deleteItemAsync(SECURE_DRAFT_INDEX);
+  else await SecureStore.setItemAsync(SECURE_DRAFT_INDEX, JSON.stringify(index));
+}
+
+export async function readDraft(scope: string): Promise<string | null> {
+  if (!isSensitiveDraft(scope)) return getJson<string>(keys.draft(scope));
+  try {
+    return await SecureStore.getItemAsync(secureDraftKey(scope));
+  } catch {
+    return null;
+  }
+}
+
+export async function writeDraft(scope: string, text: string): Promise<void> {
+  if (!isSensitiveDraft(scope)) return setJson(keys.draft(scope), text);
+  const key = secureDraftKey(scope);
+  try {
+    if (text.length > MAX_SECURE_DRAFT_CHARS) {
+      // Too long for the keystore: not written at all, and an older copy goes
+      await SecureStore.deleteItemAsync(key);
+      return;
+    }
+    await SecureStore.setItemAsync(key, text, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY });
+    const index = await readDraftIndex();
+    if (!index.includes(key)) await writeDraftIndex([...index, key]);
+  } catch {
+    // A draft that could not be kept is still on screen
+  }
+}
+
+export async function deleteDraft(scope: string): Promise<void> {
+  if (!isSensitiveDraft(scope)) return removeKey(keys.draft(scope));
+  const key = secureDraftKey(scope);
+  try {
+    await SecureStore.deleteItemAsync(key);
+    const index = await readDraftIndex();
+    if (index.includes(key)) await writeDraftIndex(index.filter((item) => item !== key));
+  } catch {
+    // Sign-out sweeps the index again
+  }
+}
+
+export type CleanupResult = { ok: boolean; failures: string[] };
+
+/**
+ * Sign-out: every member key in AsyncStorage and every keystore draft in the
+ * index. Failures are returned by store name (never a key or a value), so the
+ * caller can say the cleanup was incomplete instead of pretending.
+ */
+export async function clearPrivateData(): Promise<CleanupResult> {
+  const failures: string[] = [];
   try {
     const all = await AsyncStorage.getAllKeys();
     const mine = all.filter((key) => key.startsWith(PRIVATE_PREFIX));
     if (mine.length) await AsyncStorage.multiRemove(mine);
   } catch {
-    // Nothing more to do; the token is already gone
+    failures.push("async-storage");
   }
+  const index = await readDraftIndex();
+  const left: string[] = [];
+  for (const key of index) {
+    try {
+      await SecureStore.deleteItemAsync(key);
+    } catch {
+      left.push(key);
+    }
+  }
+  try {
+    await writeDraftIndex(left);
+  } catch {
+    failures.push("draft-index");
+  }
+  if (left.length > 0) failures.push(`secure-drafts:${left.length}`);
+  return { ok: failures.length === 0, failures };
 }
 
 /** A tiny cache for the last good public payload, for offline reading. */

@@ -14,7 +14,7 @@ import type { PushCategory, PushPreferences } from "@/api/types";
 import { Body, Button, Card, ErrorState, Loading, Notice, OfflineBanner, Page, Title } from "@/components/ui";
 import { Group, SwitchRow } from "@/components/account/rows";
 import { SignedInGate } from "@/components/account/signed-in-gate";
-import { disablePush, enablePush, openSystemSettings, pushPermission, type PushPermission } from "@/lib/push";
+import { disablePush, enablePush, openSystemSettings, pushPermission, pushSwitchState, retryPendingUnregister, type PushPermission } from "@/lib/push";
 import { getJson, keys } from "@/lib/storage";
 import { space } from "@/theme";
 
@@ -42,9 +42,14 @@ export default function NotificationSettingsScreen() {
 function usePermission() {
   const [permission, setPermission] = useState<PushPermission | null>(null);
   const [registered, setRegistered] = useState(false);
+  const [pendingOff, setPendingOff] = useState(false);
   const refresh = useCallback(async () => {
+    // A failed unregister is tried again whenever this screen comes back
+    await retryPendingUnregister();
     setPermission(await pushPermission());
-    setRegistered((await getJson<string>(keys.pushToken)) !== null);
+    const state = await pushSwitchState();
+    setPendingOff(state.pendingOff);
+    setRegistered(state.on && (await getJson<string>(keys.pushToken)) !== null);
   }, []);
   useEffect(() => {
     // An async read of the OS permission, not a derived value
@@ -56,12 +61,12 @@ function usePermission() {
     });
     return () => subscription.remove();
   }, [refresh]);
-  return { permission, registered, refresh };
+  return { permission, registered, pendingOff, refresh };
 }
 
 function NotificationSettings() {
   const queryClient = useQueryClient();
-  const { permission, registered, refresh } = usePermission();
+  const { permission, registered, pendingOff, refresh } = usePermission();
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [deviceError, setDeviceError] = useState<string | null>(null);
   const query = useQuery({ queryKey: KEY, queryFn: async () => (await api<{ preferences: PushPreferences }>("/me/push-preferences")).preferences });
@@ -97,7 +102,9 @@ function NotificationSettings() {
     setDeviceBusy(true);
     setDeviceError(null);
     try {
-      await disablePush();
+      if ((await disablePush()) === "pending") {
+        setDeviceError("Sunucuya ulaşılamadı. Bu telefonda kapatma tekrar denenecek; o zamana kadar bildirim gelebilir.");
+      }
     } finally {
       await refresh();
       setDeviceBusy(false);
@@ -116,6 +123,11 @@ function NotificationSettings() {
           <View style={{ gap: space.sm }}>
             <Body>Bildirim izni telefonun ayarlarında kapalı. Açmak isterseniz ayarlardan PostScript için bildirimlere izin verin.</Body>
             <Button label="Telefon ayarlarını aç" variant="secondary" onPress={openSystemSettings} />
+          </View>
+        ) : pendingOff ? (
+          <View style={{ gap: space.sm }} accessibilityLiveRegion="polite">
+            <Body>Kapatılıyor: sunucuya henüz bildirilemedi, tekrar denenecek. O zamana kadar bu telefona bildirim gelebilir.</Body>
+            <Button label="Şimdi tekrar dene" variant="secondary" loading={deviceBusy} onPress={() => void turnOff()} />
           </View>
         ) : permission === "granted" && registered ? (
           <View style={{ gap: space.sm }}>

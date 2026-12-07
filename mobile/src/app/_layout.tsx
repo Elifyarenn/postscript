@@ -80,11 +80,19 @@ function AppStack({ fontsReady }: { fontsReady: boolean }) {
   useEffect(() => {
     if (!loaded) return;
     if (signedIn) void syncPushRegistration();
+    // Coming back to the app retries a failed unregister and picks up a rotated token
+    const foreground = AppState.addEventListener("change", (status) => {
+      if (status === "active" && signedIn) void syncPushRegistration();
+    });
     // A push only reaches a signed-in phone, but the session may have ended since
-    return listenForPushTaps((route) => {
+    const stopTaps = listenForPushTaps((route) => {
       if (signedIn) router.push(route as never);
       else router.push({ pathname: "/auth/login", params: { returnTo: route } });
     });
+    return () => {
+      foreground.remove();
+      stopTaps();
+    };
   }, [loaded, signedIn]);
 
   if (!loaded) return null;

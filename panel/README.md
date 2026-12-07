@@ -534,7 +534,7 @@ yanıt 500 döner ve Vercel çalışmayı başarısız işaretler:
 | `prune_traffic`, `prune_posts`, `prune_community`, `prune_direct_messages`, `prune_anon_messages`, `prune_reports` | 1 yılı dolan kayıtlar | 5651 m. 5, KVKK §7 |
 | `prune_auth_attempts` | 30 günden eski giriş denemesi kayıtları | KVKK §7 |
 | `prune_sessions` | Son kullanımı 1 yıldan eski, süresi dolmuş oturumlar | 5651 m. 5, KVKK §7 |
-| `dispatch_pushes`, `prune_push_data` | Bekleyen push bildirimlerini yeniden dener; 30 günlük teslim ve 90 günlük iptal edilmiş cihaz kayıtlarını siler | D-406 |
+| `dispatch_pushes`, `push_receipts`, `prune_push_data` | Bekleyen push bildirimlerini yeniden dener, Expo receipt'lerini okur (teslim/hata), 30 günlük teslim ve 90 günlük iptal edilmiş cihaz kayıtlarını siler | D-406 |
 | `prune_mail_jobs` | Gönderimi biten veya kesin başarısız olan e-posta kayıtları (30 gün) | D-269, KVKK §7 |
 | `process_mail_queue` | Sırası gelen ve yeniden denenecek e-postaları gönderir (en çok 2 dk) | D-269 |
 

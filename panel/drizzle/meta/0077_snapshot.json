@@ -1,5 +1,5 @@
 {
-  "id": "4ef5118a-8bdd-423b-9956-673942b677dd",
+  "id": "7b5176f1-1a02-481e-bd22-81a3c223ba64",
   "prevId": "55982c88-f289-446a-a27d-09bf9895fa57",
   "version": "7",
   "dialect": "postgresql",
@@ -6673,6 +6673,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ticket_id": {
+          "name": "ticket_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receipt_checked_at": {
+          "name": "receipt_checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6689,6 +6701,27 @@
         }
       },
       "indexes": {
+        "push_deliveries_receipt_idx": {
+          "name": "push_deliveries_receipt_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sent_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "push_deliveries_event_device_unique": {
           "name": "push_deliveries_event_device_unique",
           "columns": [
@@ -6779,7 +6812,7 @@
       "checkConstraints": {
         "push_deliveries_status": {
           "name": "push_deliveries_status",
-          "value": "\"push_deliveries\".\"status\" in ('pending', 'processing', 'sent', 'failed')"
+          "value": "\"push_deliveries\".\"status\" in ('pending', 'processing', 'sent', 'delivered', 'failed')"
         }
       },
       "isRLSEnabled": false
