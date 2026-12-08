@@ -8,12 +8,27 @@
  */
 import "server-only";
 import { afterCursor, cursorOrder, type PageCursor } from "@/lib/page-cursor";
-import { and, count, desc, eq, isNull, lt } from "drizzle-orm";
+import { and, count, desc, eq, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 import { notifications } from "@/db/schema";
 import type { Executor } from "@/lib/audit";
 import type { Actor } from "@/lib/auth/rbac";
-import { categoryForKind, queuePushAndSend } from "@/services/push";
+import { categoryForKind, queuePushAndSend, TEAM_KINDS } from "@/services/push";
+
+/** "all": the web and reader inbox. "team": only panel work, for PostScript Team (D-409). */
+export type InboxScope = "all" | "team";
+
+function scopeCondition(scope: InboxScope): SQL | undefined {
+  if (scope === "all") return undefined;
+  return or(
+    ...TEAM_KINDS.map((entry) =>
+      entry.exact
+        ? eq(notifications.kind, entry.match)
+        : // "_" is a LIKE wildcard; escaped so "article_" matches only itself
+          sql`${notifications.kind} like ${entry.match.replaceAll("_", "\\_") + "%"}`,
+    ),
+  );
+}
 
 export type NotificationInput = {
   userId: string;
@@ -49,7 +64,7 @@ export async function notify(input: NotificationInput, executor: Executor = db):
   );
 }
 
-export async function listNotifications(actor: Actor, limit = 100, before: PageCursor | null = null) {
+export async function listNotifications(actor: Actor, limit = 100, before: PageCursor | null = null, scope: InboxScope = "all") {
   return db
     .select({
       id: notifications.id,
@@ -61,23 +76,23 @@ export async function listNotifications(actor: Actor, limit = 100, before: PageC
       createdAt: notifications.createdAt,
     })
     .from(notifications)
-    .where(and(eq(notifications.userId, actor.id), afterCursor(before, notifications.createdAt, notifications.id, "n")))
+    .where(and(eq(notifications.userId, actor.id), scopeCondition(scope), afterCursor(before, notifications.createdAt, notifications.id, "n")))
     .orderBy(...cursorOrder(notifications.createdAt, notifications.id))
     .limit(limit);
 }
 
-export async function unreadNotificationCount(actor: Actor): Promise<number> {
+export async function unreadNotificationCount(actor: Actor, scope: InboxScope = "all"): Promise<number> {
   const [row] = await db
     .select({ value: count() })
     .from(notifications)
-    .where(and(eq(notifications.userId, actor.id), isNull(notifications.readAt)));
+    .where(and(eq(notifications.userId, actor.id), isNull(notifications.readAt), scopeCondition(scope)));
   return row?.value ?? 0;
 }
 
-export async function markAllNotificationsRead(actor: Actor): Promise<void> {
+export async function markAllNotificationsRead(actor: Actor, scope: InboxScope = "all"): Promise<void> {
   const now = new Date();
   await db
     .update(notifications)
     .set({ readAt: now, updatedAt: now })
-    .where(and(eq(notifications.userId, actor.id), isNull(notifications.readAt)));
+    .where(and(eq(notifications.userId, actor.id), isNull(notifications.readAt), scopeCondition(scope)));
 }

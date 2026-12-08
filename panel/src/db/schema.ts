@@ -2422,6 +2422,12 @@ export const pushDevices = pgTable(
     sessionId: uuid("session_id").references(() => sessions.id, { onDelete: "set null" }),
     expoToken: text("expo_token").notNull(),
     platform: text("platform").notNull(),
+    /**
+     * Which app installed this token (D-409): the reader app and PostScript
+     * Team are separate Expo projects, so a token belongs to exactly one and
+     * only that app's notifications are sent to it.
+     */
+    app: text("app").notNull().default("reader"),
     appVersion: text("app_version"),
     lastRegisteredAt: timestamp("last_registered_at", { withTimezone: true }).notNull().defaultNow(),
     /** Set on logout, on an explicit opt-out, or when Expo reports the token dead. */
@@ -2433,6 +2439,7 @@ export const pushDevices = pgTable(
     uniqueIndex("push_devices_token_unique").on(t.expoToken),
     index("push_devices_user_idx").on(t.userId, t.revokedAt),
     check("push_devices_platform", sql`${t.platform} in ('ios', 'android')`),
+    check("push_devices_app", sql`${t.app} in ('reader', 'team')`),
   ],
 );
 
@@ -2451,6 +2458,11 @@ export const notificationPreferences = pgTable("notification_preferences", {
   messages: boolean("messages").notNull().default(true),
   moderation: boolean("moderation").notNull().default(true),
   editorial: boolean("editorial").notNull().default(true),
+  // PostScript Team's own categories (D-409); the reader app never shows or changes them
+  teamWork: boolean("team_work").notNull().default(true),
+  teamDocuments: boolean("team_documents").notNull().default(true),
+  teamAnnouncements: boolean("team_announcements").notNull().default(true),
+  teamAdmin: boolean("team_admin").notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

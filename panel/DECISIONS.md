@@ -15956,3 +15956,40 @@ kâğıt paleti ile Bodoni Moda / Source Serif 4 korunarak sıkılaştırılmas�
 **Doğrulama:** mobil tsc + lint temiz, jest 50/50 (`category-art.test.ts` yeni), Android
 export başarılı. Panel: `posts.test.ts` "listExplorePosts window" testi; sıralama sorgusu
 üretimde salt okunur çalıştırıldı.
+
+## D-409 — PostScript Team: ayrı mobil uygulama, ayrı push, panelin kendi işlemleri taşıyıcı oturumla
+
+**Bağlam:** `TEAM_APP.md` ekip panelinin (yazar, çizer, editör, ana editör, admin) iOS/Android
+uygulamasını istiyor. Panelde 123 server action ve ~60 sayfa var. Her biri için ayrı REST ucu
+yazmak iş kurallarını ikinci kez yazmak demek; kurallar tek yerde kalmalı (servis katmanı).
+Server Action'ı doğrudan REST gibi çağırmak da olmaz: action kimliği derleme başına değişir,
+çerez ve CSRF ister.
+
+**Karar:**
+- **Uçlar:** `/api/mobile/v1/team/views/<ad>` (GET, sayfa verisi) ve
+  `/api/mobile/v1/team/actions/<alan>.<işlem>` (POST). İkisi de taşıyıcı oturumu
+  (`resolveSessionToken`, aynı `sessions` tablosu) çözer; 2FA'sız personel üye sayılır (D-325).
+- **İşlemler:** `src/lib/team-actions.ts` panelin kendi action fonksiyonlarını adla listeler
+  (izin listesi; listede olmayan → 404, prototip adları dahil). Fonksiyon süreç içinde,
+  `runWithBearer` kapsamında çağrılır: `getAuthContext` kapsamdaki oturumu döndürür, CSRF ve
+  köken denetimi yalnızca bu kapsamda devre dışıdır (taşıyıcı başlığı tarayıcı kendiliğinden
+  göndermez), `runAction` hatayı yutmaz, gerçek durum kodu (403/409/429…) döner. Böylece rol,
+  2FA, zod, servis kuralı, audit ve bildirimler webdekiyle **aynı kod**. Kapsama yalnızca
+  token'ı çözen Team rotaları girer; çerezli istek kapsama giremez (testli).
+- **Görünümler:** `src/lib/team-views/*` her sayfanın guard'ını ve servis çağrılarını tekrarlar,
+  JSX'i değil. Hesap kartı parola hash'i ve TOTP sırrı içermez (testli). Yazarın iç sayfaları
+  onay bekleyen duyuruda `announcement_required` (403) döner; uygulama duyurulara yönlendirir.
+- **Push ayrımı:** `push_devices.app` ('reader' | 'team', varsayılan 'reader'; mevcut cihazlar
+  okur uygulamasının). Team kategorileri `team_work`, `team_documents`, `team_announcements`,
+  `team_admin`; her bildirim türü tek uygulamaya gider (`TEAM_KINDS`). Expo farklı projelerin
+  token'larını tek partide reddettiği için gönderim uygulama başına gruplanır. Team bağlantıları
+  yalnızca panel yollarına (`TEAM_PUSHABLE_PATH`) izinli. Team anahtarları
+  `notification_preferences.team_*` kolonlarında; okur anahtarlarına dokunmaz. Team gelen
+  kutusu `?app=team` ile yalnız kendi türlerini gösterir.
+- **Uygulama:** repo kökünde `team/` (Expo, okur uygulaması `mobile/`'dan ayrı paket kimliği,
+  EAS projesi, kanal ve push token'ı).
+
+**Migration:** 0078 yalnızca ekleme (dört boolean kolon + `push_devices.app` + check). Üretime
+uygulanmadı; push ve deploy kullanıcı onayına bağlı.
+
+**Doğrulama:** `tests/integration/team-api.test.ts` (12 test).

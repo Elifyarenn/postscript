@@ -34,8 +34,79 @@ export const PUSH_TITLES: Record<PushCategory, string> = {
   editorial: "PostScript'ten yeni bir bildirim",
 };
 
-/** Notification kinds come from many services; unknown kinds fall back to editorial. */
-export function categoryForKind(kind: string): PushCategory {
+/**
+ * PostScript Team's categories (D-409). Each category belongs to one app: a
+ * reader category is pushed only to reader-app devices, a team category only
+ * to Team devices, so the same account on both apps never gets a push twice
+ * or in the wrong app.
+ */
+export const TEAM_PUSH_CATEGORIES = ["team_work", "team_documents", "team_announcements", "team_admin"] as const;
+export type TeamPushCategory = (typeof TEAM_PUSH_CATEGORIES)[number];
+export type AnyPushCategory = PushCategory | TeamPushCategory;
+
+export const PUSH_APPS = ["reader", "team"] as const;
+export type PushApp = (typeof PUSH_APPS)[number];
+
+export const TEAM_PUSH_TITLES: Record<TeamPushCategory, string> = {
+  team_work: "Ekip panelinde yeni bir iş var",
+  team_documents: "Sözleşme ya da belgelerinle ilgili bir gelişme var",
+  team_announcements: "Yeni bir ekip duyurusu var",
+  team_admin: "Yönetim kuyruğunda yeni bir kayıt var",
+};
+
+export function appForCategory(category: AnyPushCategory): PushApp {
+  return (TEAM_PUSH_CATEGORIES as readonly string[]).includes(category) ? "team" : "reader";
+}
+
+/** The category's column in notification_preferences. */
+const PREFERENCE_COLUMN: Record<AnyPushCategory, keyof typeof notificationPreferences.$inferSelect> = {
+  follows: "follows",
+  reactions: "reactions",
+  replies: "replies",
+  messages: "messages",
+  moderation: "moderation",
+  editorial: "editorial",
+  team_work: "teamWork",
+  team_documents: "teamDocuments",
+  team_announcements: "teamAnnouncements",
+  team_admin: "teamAdmin",
+};
+
+function titleFor(category: AnyPushCategory): string {
+  return appForCategory(category) === "team" ? TEAM_PUSH_TITLES[category as TeamPushCategory] : PUSH_TITLES[category as PushCategory];
+}
+
+/**
+ * Notification kinds that are panel work, by prefix or exact name, with the
+ * Team category each goes to. The Team inbox filters on the same list.
+ */
+export const TEAM_KINDS: { match: string; exact?: boolean; category: TeamPushCategory }[] = [
+  { match: "article.", category: "team_work" },
+  { match: "article_", category: "team_work" },
+  { match: "topic.", category: "team_work" },
+  { match: "issue.", category: "team_work" },
+  { match: "illustration.", category: "team_work" },
+  { match: "signed_contract.", category: "team_documents" },
+  { match: "contract.", category: "team_documents" },
+  { match: "document.", category: "team_documents" },
+  { match: "announcement.", category: "team_announcements" },
+  { match: "illustration_uploaded", exact: true, category: "team_admin" },
+  { match: "moderation.report", exact: true, category: "team_admin" },
+  { match: "application.", category: "team_admin" },
+  { match: "admin.", category: "team_admin" },
+];
+
+export function teamCategoryForKind(kind: string): TeamPushCategory | null {
+  for (const entry of TEAM_KINDS) {
+    if (entry.exact ? kind === entry.match : kind.startsWith(entry.match)) return entry.category;
+  }
+  return null;
+}
+
+/** Panel work goes to Team; everything else stays with the reader app. Unknown kinds are editorial. */
+export function categoryForKind(kind: string): AnyPushCategory {
+  const team = teamCategoryForKind(kind);
+  if (team) return team;
   if (kind === "social.follow") return "follows";
   if (kind === "social.like" || kind === "social.repost") return "reactions";
   if (kind === "social.reply" || kind === "social.mention") return "replies";
@@ -50,9 +121,16 @@ export function categoryForKind(kind: string): PushCategory {
  */
 const PUSHABLE_PATH = /^\/(social\/posts\/[0-9a-f-]{36}|social\/u\/[a-z0-9_.]{1,40}|social\/messages\/[a-z0-9_.]{1,40}|social\/communities\/[a-z0-9-]{1,80}|magazine\/articles\/[a-z0-9-]{1,200}|magazine\/issues\/\d{1,9}(\/oku(\?s=[0-9a-f-]{36})?)?|social\/notifications)$/;
 
-export function pushableHref(href: string | null | undefined): string | null {
+/**
+ * Panel pages PostScript Team opens (D-409). The app maps each to its own
+ * screen and asks the server again whether the member may see it.
+ */
+const TEAM_PUSHABLE_PATH =
+  /^\/(writer(\/(articles(\/[0-9a-f-]{36})?|topics|agreement|announcements))?|editor(\/(articles(\/[0-9a-f-]{36})?|topics|issues|announcements))?|admin(\/(applications|cizimler|audit|announcements|community\/reports|users\/[0-9a-f-]{36}|agreements(\/imza)?))?|cizer(\/cizimler)?)$/;
+
+export function pushableHref(href: string | null | undefined, app: PushApp = "reader"): string | null {
   if (!href) return null;
-  return PUSHABLE_PATH.test(href) ? href : null;
+  return (app === "team" ? TEAM_PUSHABLE_PATH : PUSHABLE_PATH).test(href) ? href : null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -124,6 +202,51 @@ export async function setPushPreferences(actor: Actor, rawInput: unknown): Promi
   return parsed.data;
 }
 
+export type TeamPushPreferences = Record<TeamPushCategory, boolean>;
+
+export const teamPushPreferencesSchema = z.strictObject(
+  Object.fromEntries(TEAM_PUSH_CATEGORIES.map((key) => [key, z.boolean()])) as Record<TeamPushCategory, z.ZodBoolean>,
+);
+
+/** Team's switches; a missing row means everything on. The reader switches are left alone. */
+export async function getTeamPushPreferences(actor: Actor): Promise<TeamPushPreferences> {
+  const [row] = await db.select().from(notificationPreferences).where(eq(notificationPreferences.userId, actor.id)).limit(1);
+  return {
+    team_work: row?.teamWork ?? true,
+    team_documents: row?.teamDocuments ?? true,
+    team_announcements: row?.teamAnnouncements ?? true,
+    team_admin: row?.teamAdmin ?? true,
+  };
+}
+
+export async function setTeamPushPreferences(actor: Actor, rawInput: unknown): Promise<TeamPushPreferences> {
+  const parsed = teamPushPreferencesSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw badRequest("Bildirim tercihleri geçersiz.", z.flattenError(parsed.error).fieldErrors);
+  }
+  const now = new Date();
+  const values = {
+    teamWork: parsed.data.team_work,
+    teamDocuments: parsed.data.team_documents,
+    teamAnnouncements: parsed.data.team_announcements,
+    teamAdmin: parsed.data.team_admin,
+  };
+  const updated = await db
+    .update(notificationPreferences)
+    .set({ ...values, updatedAt: now })
+    .where(eq(notificationPreferences.userId, actor.id))
+    .returning({ userId: notificationPreferences.userId });
+  if (updated.length === 0) await db.insert(notificationPreferences).values({ userId: actor.id, ...values });
+  const off = TEAM_PUSH_CATEGORIES.filter((key) => !parsed.data[key]);
+  if (off.length > 0) {
+    await db
+      .update(pushDeliveries)
+      .set({ status: "failed", lastError: "preference_off", updatedAt: now })
+      .where(and(eq(pushDeliveries.userId, actor.id), eq(pushDeliveries.status, "pending"), inArray(pushDeliveries.category, off)));
+  }
+  return parsed.data;
+}
+
 /* ------------------------------------------------------------------ */
 /* Devices                                                             */
 /* ------------------------------------------------------------------ */
@@ -133,6 +256,8 @@ export const pushDeviceSchema = z.strictObject({
   token: z.string().regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,200}\]$/, "Geçersiz bildirim anahtarı."),
   platform: z.enum(["ios", "android"]),
   appVersion: z.string().max(40).nullable().optional(),
+  /** Absent from the first reader builds, which therefore register as the reader app. */
+  app: z.enum(PUSH_APPS).optional(),
 });
 
 /**
@@ -154,6 +279,7 @@ export async function registerPushDevice(
     userId: actor.id,
     sessionId,
     platform: parsed.data.platform,
+    app: parsed.data.app ?? "reader",
     appVersion: parsed.data.appVersion ?? null,
     lastRegisteredAt: now,
     revokedAt: null,
@@ -222,7 +348,7 @@ export type PushEvent = {
   userId: string;
   /** Unique per event: `n:<notification id>` or `dm:<message id>`. */
   eventKey: string;
-  category: PushCategory;
+  category: AnyPushCategory;
   href: string | null;
   notificationId?: string | null;
 };
@@ -240,6 +366,8 @@ export async function queuePush(event: PushEvent, executor: Executor = db): Prom
     .where(
       and(
         eq(pushDevices.userId, event.userId),
+        // Only the app this kind of event belongs to (D-409)
+        eq(pushDevices.app, appForCategory(event.category)),
         isNull(pushDevices.revokedAt),
         isNull(sessions.revokedAt),
         gt(sessions.expiresAt, new Date()),
@@ -252,7 +380,7 @@ export async function queuePush(event: PushEvent, executor: Executor = db): Prom
     .from(notificationPreferences)
     .where(eq(notificationPreferences.userId, event.userId))
     .limit(1);
-  if (prefs && !prefs[event.category]) return 0;
+  if (prefs && !prefs[PREFERENCE_COLUMN[event.category]]) return 0;
 
   // Checked first and inserted plainly: no ON CONFLICT clause, so PGlite and
   // postgres.js agree (D-078); the unique index is the guarantee behind it
@@ -279,8 +407,8 @@ export async function queuePush(event: PushEvent, executor: Executor = db): Prom
       eventKey: event.eventKey,
       notificationId: event.notificationId ?? null,
       category: event.category,
-      title: PUSH_TITLES[event.category],
-      href: pushableHref(event.href),
+      title: titleFor(event.category),
+      href: pushableHref(event.href, appForCategory(event.category)),
     })),
   );
   return fresh.length;
@@ -399,7 +527,7 @@ export async function dispatchPendingPushes({ limit = 100 }: { limit?: number } 
 
   // A device signed out since queueing gets nothing
   const devices = await db
-    .select({ id: pushDevices.id, token: pushDevices.expoToken, userId: pushDevices.userId })
+    .select({ id: pushDevices.id, token: pushDevices.expoToken, userId: pushDevices.userId, app: pushDevices.app })
     .from(pushDevices)
     // The session must still be the device owner's own
     .innerJoin(sessions, and(eq(pushDevices.sessionId, sessions.id), eq(sessions.userId, pushDevices.userId)))
@@ -416,6 +544,7 @@ export async function dispatchPendingPushes({ limit = 100 }: { limit?: number } 
     );
   const tokenOf = new Map(devices.map((device) => [device.id, device.token]));
   const ownerOf = new Map(devices.map((device) => [device.id, device.userId]));
+  const appOf = new Map(devices.map((device) => [device.id, device.app]));
   // A delivery goes only to a device its own member still holds
   const deliverable = (row: (typeof claimed)[number]) => tokenOf.has(row.deviceId) && ownerOf.get(row.deviceId) === row.userId;
 
@@ -435,9 +564,15 @@ export async function dispatchPendingPushes({ limit = 100 }: { limit?: number } 
   }
 
   const sender = senderOverride ?? expoSender;
-  // Expo takes at most 100 messages per request
-  for (let start = 0; start < sendable.length; start += 100) {
-    const batch = sendable.slice(start, start + 100);
+  // One request never mixes the two apps: they are separate Expo projects, and
+  // Expo refuses a batch whose tokens belong to different projects (D-409).
+  // Expo also takes at most 100 messages per request.
+  const batches: (typeof sendable)[] = [];
+  for (const app of PUSH_APPS) {
+    const ofApp = sendable.filter((row) => appOf.get(row.deviceId) === app);
+    for (let start = 0; start < ofApp.length; start += 100) batches.push(ofApp.slice(start, start + 100));
+  }
+  for (const batch of batches) {
     let tickets: ExpoTicket[];
     try {
       tickets = await sender(

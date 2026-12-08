@@ -16,6 +16,8 @@ export type AppErrorCode =
   | "conflict"
   | "rate_limited"
   | "two_factor_required"
+  /** A writer must acknowledge a mandatory announcement first (PostScript Team, D-409). */
+  | "announcement_required"
   | "internal";
 
 const STATUS_BY_CODE: Record<AppErrorCode, number> = {
@@ -27,6 +29,7 @@ const STATUS_BY_CODE: Record<AppErrorCode, number> = {
   conflict: 409,
   rate_limited: 429,
   two_factor_required: 403,
+  announcement_required: 403,
   internal: 500,
 };
 

@@ -1,0 +1,156 @@
+/**
+ * Every panel action PostScript Team may run (D-409), by a stable name:
+ * `<area>.<action>`. The functions are the web panel's own server actions,
+ * imported and called in-process inside the bearer scope, so a Team request
+ * passes the very same role checks, validation, service rules and audit as
+ * the web form. Nothing outside this list can be reached.
+ *
+ * Generated from the action files' exports; the test in
+ * tests/unit/team-actions.test.ts fails when an action is added on the web
+ * and not here.
+ */
+import "server-only";
+import type { ActionState } from "@/lib/action";
+import * as writer from "@/app/writer/actions";
+import * as cizer from "@/app/cizer/actions";
+import * as editor from "@/app/editor/actions";
+import * as pages from "@/app/editor/issues/[id]/sayfalar/actions";
+import * as quizzes from "@/app/editor/issues/[id]/testler/actions";
+import * as admin from "@/app/admin/actions";
+import * as community from "@/app/admin/community/actions";
+import * as mail from "@/app/admin/mail/actions";
+import * as account from "@/app/account/actions";
+
+export type PanelAction = (state: ActionState, formData: FormData) => Promise<ActionState>;
+
+export const TEAM_ACTIONS: Record<string, PanelAction> = {
+  "writer.acknowledgeAnnouncement": writer.acknowledgeAnnouncementAction,
+  "writer.markAnnouncementRead": writer.markAnnouncementReadAction,
+  "writer.uploadSignedContract": writer.uploadSignedContractAction,
+  "writer.createArticleAsWriter": writer.createArticleAsWriterAction,
+  "writer.updateArticleAsWriter": writer.updateArticleAsWriterAction,
+  "writer.updateArticleReferences": writer.updateArticleReferencesAction,
+  "writer.submitTopic": writer.submitTopicAction,
+  "writer.reviseTopic": writer.reviseTopicAction,
+  "cizer.uploadIllustration": cizer.uploadIllustrationAction,
+  "cizer.removeIllustration": cizer.removeIllustrationAction,
+  "editor.createArticle": editor.createArticleAction,
+  "editor.updateArticle": editor.updateArticleAction,
+  "editor.transitionArticle": editor.transitionArticleAction,
+  "editor.addComment": editor.addCommentAction,
+  "editor.resolveComment": editor.resolveCommentAction,
+  "editor.setPlagiarism": editor.setPlagiarismAction,
+  "editor.createIssue": editor.createIssueAction,
+  "editor.updateIssue": editor.updateIssueAction,
+  "editor.setIssueStatus": editor.setIssueStatusAction,
+  "editor.queueIssuePublishedMail": editor.queueIssuePublishedMailAction,
+  "editor.linkIssueArticles": editor.linkIssueArticlesAction,
+  "editor.publishIssueArticles": editor.publishIssueArticlesAction,
+  "editor.scheduleIssueArticles": editor.scheduleIssueArticlesAction,
+  "editor.reorderIssueArticles": editor.reorderIssueArticlesAction,
+  "editor.uploadMedia": editor.uploadMediaAction,
+  "editor.updateMediaLicense": editor.updateMediaLicenseAction,
+  "editor.attachMedia": editor.attachMediaAction,
+  "editor.detachMedia": editor.detachMediaAction,
+  "editor.createAnnouncement": editor.createAnnouncementAction,
+  "editor.publishAnnouncement": editor.publishAnnouncementAction,
+  "editor.editorApproveApplication": editor.editorApproveApplicationAction,
+  "editor.editorRejectApplication": editor.editorRejectApplicationAction,
+  "editor.reopenTopic": editor.reopenTopicAction,
+  "editor.decideTopic": editor.decideTopicAction,
+  "editor.setActiveIssue": editor.setActiveIssueAction,
+  "editor.grantTemporaryArea": editor.grantTemporaryAreaAction,
+  "editor.revokeTemporaryArea": editor.revokeTemporaryAreaAction,
+  "editor.assignReviewEditor": editor.assignReviewEditorAction,
+  "editor.assignArticleProfile": editor.assignArticleProfileAction,
+  "pages.addIssuePage": pages.addIssuePageAction,
+  "pages.updateIssuePage": pages.updateIssuePageAction,
+  "pages.moveIssuePage": pages.moveIssuePageAction,
+  "pages.duplicateIssuePage": pages.duplicateIssuePageAction,
+  "pages.removeIssuePage": pages.removeIssuePageAction,
+  "pages.updatePageMeta": pages.updatePageMetaAction,
+  "pages.reorderIssuePages": pages.reorderIssuePagesAction,
+  "pages.saveHotspots": pages.saveHotspotsAction,
+  "pages.buildIssuePreview": pages.buildIssuePreviewAction,
+  "pages.importIssueDesign": pages.importIssueDesignAction,
+  "pages.restoreIssueDesign": pages.restoreIssueDesignAction,
+  "quizzes.createQuiz": quizzes.createQuizAction,
+  "quizzes.updateQuiz": quizzes.updateQuizAction,
+  "quizzes.setQuizAuthor": quizzes.setQuizAuthorAction,
+  "quizzes.removeQuiz": quizzes.removeQuizAction,
+  "admin.changeRole": admin.changeRoleAction,
+  "admin.setWriterStatus": admin.setWriterStatusAction,
+  "admin.setEditorStatus": admin.setEditorStatusAction,
+  "admin.setIllustrator": admin.setIllustratorAction,
+  "admin.setAuthorized": admin.setAuthorizedAction,
+  "admin.grantIssueSubmission": admin.grantIssueSubmissionAction,
+  "admin.revokeIssueSubmission": admin.revokeIssueSubmissionAction,
+  "admin.grantIssueArea": admin.grantIssueAreaAction,
+  "admin.revokeIssueArea": admin.revokeIssueAreaAction,
+  "admin.setBanned": admin.setBannedAction,
+  "admin.setBirthDate": admin.setBirthDateAction,
+  "admin.revokeUserSessions": admin.revokeUserSessionsAction,
+  "admin.deleteUser": admin.deleteUserAction,
+  "admin.adminApproveApplication": admin.adminApproveApplicationAction,
+  "admin.adminRejectApplication": admin.adminRejectApplicationAction,
+  "admin.removeComment": admin.removeCommentAction,
+  "admin.removeChatMessage": admin.removeChatMessageAction,
+  "admin.addBannedWord": admin.addBannedWordAction,
+  "admin.removeBannedWord": admin.removeBannedWordAction,
+  "admin.createAnnouncement": admin.createAnnouncementAction,
+  "admin.publishAnnouncement": admin.publishAnnouncementAction,
+  "admin.exportUserData": admin.exportUserDataAction,
+  "admin.createVersionFromTemplate": admin.createVersionFromTemplateAction,
+  "admin.prepareContributorDocuments": admin.prepareContributorDocumentsAction,
+  "admin.prepareIssueLicences": admin.prepareIssueLicencesAction,
+  "admin.setLicenceCommercialUse": admin.setLicenceCommercialUseAction,
+  "admin.replaceCurrentVersionText": admin.replaceCurrentVersionTextAction,
+  "admin.mailContributorDocuments": admin.mailContributorDocumentsAction,
+  "admin.queueAllContributorDocuments": admin.queueAllContributorDocumentsAction,
+  "admin.withdrawQueuedDocumentMails": admin.withdrawQueuedDocumentMailsAction,
+  "admin.clearContributorDocuments": admin.clearContributorDocumentsAction,
+  "admin.removeUnlicensedFormerWriterWorks": admin.removeUnlicensedFormerWriterWorksAction,
+  "admin.queueUploadReminders": admin.queueUploadRemindersAction,
+  "admin.uploadCountersigned": admin.uploadCountersignedAction,
+  "admin.uploadSignedContractForMember": admin.uploadSignedContractForMemberAction,
+  "admin.approveSignedContract": admin.approveSignedContractAction,
+  "admin.revertSignedContractVerification": admin.revertSignedContractVerificationAction,
+  "admin.rejectSignedContract": admin.rejectSignedContractAction,
+  "admin.publishAgreement": admin.publishAgreementAction,
+  "admin.saveSiteSettings": admin.saveSiteSettingsAction,
+  "admin.publishKvkkVersion": admin.publishKvkkVersionAction,
+  "admin.createWriterArea": admin.createWriterAreaAction,
+  "admin.updateWriterArea": admin.updateWriterAreaAction,
+  "admin.deleteWriterArea": admin.deleteWriterAreaAction,
+  "admin.setWriterAreas": admin.setWriterAreasAction,
+  "admin.setEditorDuties": admin.setEditorDutiesAction,
+  "admin.setHybridWriterRole": admin.setHybridWriterRoleAction,
+  "admin.setIllustrationArea": admin.setIllustrationAreaAction,
+  "community.createCommunity": community.createCommunityAction,
+  "community.archiveCommunity": community.archiveCommunityAction,
+  "community.resolveReport": community.resolveReportAction,
+  "community.removePost": community.removePostAction,
+  "community.archiveAnonMessage": community.archiveAnonMessageAction,
+  "community.removeAnonMessage": community.removeAnonMessageAction,
+  "mail.processMailQueue": mail.processMailQueueAction,
+  "mail.retryMailJob": mail.retryMailJobAction,
+  "account.updateProfile": account.updateProfileAction,
+  "account.changePassword": account.changePasswordAction,
+  "account.requestEmailChange": account.requestEmailChangeAction,
+  "account.submitWriterApplication": account.submitWriterApplicationAction,
+  "account.revokeSession": account.revokeSessionAction,
+  "account.revokeOtherSessions": account.revokeOtherSessionsAction,
+  "account.requestDeletion": account.requestDeletionAction,
+  "account.cancelDeletion": account.cancelDeletionAction,
+  "account.selfFreezeDuty": account.selfFreezeDutyAction,
+  "account.enableTwoFactor": account.enableTwoFactorAction,
+  "account.disableTwoFactor": account.disableTwoFactorAction,
+  "account.regenerateRecoveryCodes": account.regenerateRecoveryCodesAction,
+  "account.acknowledgeKvkkNotice": account.acknowledgeKvkkNoticeAction,
+};
+
+/** The two licence previews take a typed object rather than a form (D-387). */
+export const TEAM_PREVIEWS = {
+  "writer.previewArticleLicence": writer.previewArticleLicenceAction,
+  "cizer.previewDrawingLicence": cizer.previewDrawingLicenceAction,
+} as const;

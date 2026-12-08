@@ -540,6 +540,13 @@
       "when": 1796594910007,
       "tag": "0077_curious_mad_thinker",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796714231799,
+      "tag": "0078_short_shinobi_shaw",
+      "breakpoints": true
     }
   ]
 }

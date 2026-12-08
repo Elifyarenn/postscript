@@ -14,6 +14,7 @@ import { sessions, users, type EditorStatus, type Role, type WriterStatus } from
 import { hashToken, randomToken } from "@/lib/crypto";
 import { env, isProduction } from "@/lib/env";
 import { AppError, forbidden, unauthorized } from "@/lib/errors";
+import { bearerScope } from "./bearer-scope";
 import {
   canAccessAdminPanel,
   canAccessEditorPanel,
@@ -210,6 +211,9 @@ export async function clearStaleSessionCookie(): Promise<boolean> {
 export const getAuthContext = cache(loadAuthContext);
 
 async function loadAuthContext(): Promise<AuthContext | null> {
+  // A PostScript Team request already resolved its bearer session (D-409)
+  const scoped = bearerScope();
+  if (scoped) return scoped;
   const cookieStore = await cookies();
   const rawToken = cookieStore.get(SESSION_COOKIE)?.value;
   if (!rawToken) return null;

@@ -12,6 +12,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { randomToken, safeEquals } from "@/lib/crypto";
 import { env, isProduction } from "@/lib/env";
+import { bearerScope } from "@/lib/auth/bearer-scope";
 import { forbidden } from "@/lib/errors";
 
 export const CSRF_COOKIE = "ps_csrf";
@@ -50,6 +51,8 @@ function originMatches(candidate: string | null, appUrl: string): boolean {
 
 /** Throws 403 when the request does not come from our own origin. */
 export async function assertSameOrigin(): Promise<void> {
+  // A bearer-authenticated Team request carries no cookie to forge (D-409)
+  if (bearerScope()) return;
   const headerList = await headers();
   const appUrl = env().APP_URL;
 
@@ -65,6 +68,7 @@ export async function assertSameOrigin(): Promise<void> {
 
 /** Full check for a mutation: origin plus double submit token. */
 export async function assertCsrf(submittedToken: string | null | undefined): Promise<void> {
+  if (bearerScope()) return;
   await assertSameOrigin();
 
   const expected = await readCsrfToken();

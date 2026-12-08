@@ -7,6 +7,7 @@
  */
 import "server-only";
 import { isAppError } from "@/lib/errors";
+import { bearerScope } from "@/lib/auth/bearer-scope";
 
 export type ActionState = {
   error?: string;
@@ -24,6 +25,8 @@ export async function runAction(
     const result = await body();
     return result ?? { success: "Kaydedildi." };
   } catch (error) {
+    // The Team API answers with the real status (403, 409, 429 …), so it needs the error itself (D-409)
+    if (bearerScope()) throw error;
     if (isAppError(error)) {
       return { error: error.message, fieldErrors: error.details };
     }
