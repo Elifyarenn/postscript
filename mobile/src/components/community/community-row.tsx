@@ -9,7 +9,9 @@ import { api, errorMessage } from "@/api/client";
 import type { Community } from "@/api/types";
 import { Button } from "@/components/ui";
 import { useRequireAuth } from "@/hooks/use-require-auth";
-import { colors, fonts, space } from "@/theme";
+import { Image } from "expo-image";
+import { categoryArt } from "@/lib/category-art";
+import { colors, fonts, gutter, radius, space, type } from "@/theme";
 import { go } from "./hooks";
 
 type Snapshot = [readonly unknown[], unknown][];
@@ -52,7 +54,8 @@ export function useMembership() {
   };
 }
 
-export function CommunityRow({ community }: { community: Community }) {
+/** `index` is the row's place in its list; it picks a picture for a name the site's words do not match. */
+export function CommunityRow({ community, index = 0 }: { community: Community; index?: number }) {
   const toggle = useMembership();
   return (
     <Pressable
@@ -61,8 +64,11 @@ export function CommunityRow({ community }: { community: Community }) {
       onPress={() => go(`/community/${community.slug}`)}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
     >
+      <Image source={categoryArt(community.name, index)} style={styles.art} contentFit="cover" accessible={false} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={styles.name}>ps/{community.name}</Text>
+        <Text style={styles.name} numberOfLines={1}>
+          ps/{community.name}
+        </Text>
         {community.description ? (
           <Text style={styles.description} numberOfLines={2}>
             {community.description}
@@ -87,12 +93,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
+    paddingHorizontal: gutter,
+    paddingVertical: space.sm + 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
   },
-  name: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
-  description: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.ink },
-  meta: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
+  art: { width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.page },
+  name: { fontFamily: fonts.display, fontSize: 16, lineHeight: 21, color: colors.ink },
+  description: { ...type.small, color: colors.ink },
+  meta: { ...type.meta },
 });

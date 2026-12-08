@@ -24,7 +24,7 @@ export function CommunitiesList() {
     <FlatList
       data={open}
       keyExtractor={(community) => community.id}
-      renderItem={({ item }) => <CommunityRow community={item} />}
+      renderItem={({ item, index }) => <CommunityRow community={item} index={index} />}
       ListEmptyComponent={<Empty title="Henüz topluluk açılmadı" body="Yeni topluluklar açıldığında burada görünecek." />}
       refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.wine} />}
       contentContainerStyle={{ flexGrow: 1, paddingBottom: 96 }}

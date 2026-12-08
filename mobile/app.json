@@ -77,6 +77,8 @@
       "router": {},
       "eas": { "projectId": "d0c56e62-e373-402b-bbf7-32d42891edbb" }
     },
-    "owner": "elifyarenn"
+    "owner": "elifyarenn",
+    "runtimeVersion": { "policy": "appVersion" },
+    "updates": { "url": "https://u.expo.dev/d0c56e62-e373-402b-bbf7-32d42891edbb" }
   }
 }

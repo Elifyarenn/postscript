@@ -156,6 +156,23 @@ describe("writing posts", () => {
   });
 });
 
+describe("listExplorePosts window (D-406)", () => {
+  it("keeps the web's 30 days, and ranks all time for the app", async () => {
+    const lunae = await member("lunae");
+    const velvet = await member("velvet");
+    const old = await post(lunae, "eski ama sevilen");
+    const fresh = await post(lunae, "yeni");
+    await likePost(actorOf(velvet), old.id);
+    await db.update(posts).set({ createdAt: new Date(Date.now() - 90 * 86_400_000) }).where(eq(posts.id, old.id));
+
+    const web = (await listExplorePosts(actorOf(velvet))).map((item) => item.id);
+    expect(web).toEqual([fresh.id]);
+    const app = (await listExplorePosts(actorOf(velvet), 30, { windowDays: null })).map((item) => item.id);
+    // The liked one first, whatever its age; then the newer by recency
+    expect(app).toEqual([old.id, fresh.id]);
+  });
+});
+
 describe("likes, reposts and saves", () => {
   it("likes once, notifies once, and can be taken back", async () => {
     const lunae = await member("lunae");

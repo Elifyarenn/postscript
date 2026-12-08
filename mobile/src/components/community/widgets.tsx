@@ -4,7 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { MemberListItem } from "@/api/types";
 import { Avatar, Body, Button, RoleBadge, Title } from "@/components/ui";
-import { colors, fonts, hitSize, radius, space, type } from "@/theme";
+import { colors, control, fonts, gutter, hitSize, radius, space, type } from "@/theme";
 import { go } from "./hooks";
 
 export function Segmented<T extends string>({
@@ -27,6 +27,7 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected: active }}
             accessibilityLabel={option.label}
             onPress={() => onChange(option.value)}
+            hitSlop={{ top: 4, bottom: 4 }}
             style={[styles.segment, active && styles.segmentActive]}
           >
             <Text style={[styles.segmentText, active && styles.segmentTextActive]} numberOfLines={1}>
@@ -47,7 +48,7 @@ export function MemberRow({ member, right, onPress }: { member: MemberListItem; 
       onPress={onPress ?? (() => go(`/u/${member.username}`))}
       style={({ pressed }) => [styles.memberRow, pressed && { backgroundColor: colors.surface }]}
     >
-      <Avatar username={member.username} url={member.avatarUrl} size={44} />
+      <Avatar username={member.username} url={member.avatarUrl} size={control.avatar} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.handle} numberOfLines={1}>
           @{member.username}
@@ -113,21 +114,22 @@ export function ActionSheet({ visible, onClose, title, actions }: { visible: boo
 const styles = StyleSheet.create({
   segments: {
     flexDirection: "row",
-    margin: space.md,
-    borderWidth: 1,
+    marginHorizontal: gutter,
+    marginVertical: space.sm,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.rule,
     borderRadius: radius.pill,
     overflow: "hidden",
   },
-  segment: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", paddingHorizontal: space.sm },
+  segment: { flex: 1, minHeight: control.compact + 4, alignItems: "center", justifyContent: "center", paddingHorizontal: space.sm },
   segmentActive: { backgroundColor: colors.accent },
-  segmentText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.accent },
+  segmentText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.accent },
   segmentTextActive: { color: colors.onAccent },
-  memberRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm, minHeight: 60 },
-  handle: { fontFamily: fonts.bodySemi, fontSize: 16, color: colors.ink },
+  memberRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: gutter, paddingVertical: space.sm, minHeight: 56 },
+  handle: { ...type.name, fontSize: 15 },
   gate: { flex: 1, alignItems: "stretch", justifyContent: "center", padding: space.xl, gap: space.md },
   backdrop: { flex: 1, backgroundColor: colors.overlay },
   sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, paddingTop: space.sm },
-  sheetRow: { minHeight: hitSize + 4, justifyContent: "center", paddingHorizontal: space.xl },
-  sheetText: { fontFamily: fonts.body, fontSize: 17, color: colors.ink },
+  sheetRow: { minHeight: hitSize + 4, justifyContent: "center", paddingHorizontal: gutter + space.sm },
+  sheetText: { ...type.body, fontSize: 16 },
 });

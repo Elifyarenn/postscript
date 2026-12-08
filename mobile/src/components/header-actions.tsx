@@ -11,8 +11,10 @@ export function Wordmark() {
   return (
     <Image
       source={require("../../assets/wordmark.png")}
-      style={{ width: 132, height: 28 }}
+      style={{ width: 120, height: 24 }}
       contentFit="contain"
+      // The light paper of the page, on the dark bar
+      tintColor={colors.paper}
       accessibilityLabel="PostScript"
       accessible
     />
@@ -27,7 +29,7 @@ export function BellButton() {
       <IconButton
         label="Bildirimler"
         badge={me?.unread.notifications ?? 0}
-        icon={<Bell color={colors.onAccent} size={22} />}
+        icon={<Bell color={colors.paper} size={22} />}
         onPress={() => router.push("/notifications")}
       />
     </View>

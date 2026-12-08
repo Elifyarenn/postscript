@@ -32,7 +32,22 @@ export function ArticleRow({ article }: { article: ArticleCard }) {
   );
 }
 
-export function IssueCover({ issue, width, onPress }: { issue: IssueCard; width: number; onPress?: () => void }) {
+/**
+ * `caption`: "full" adds number, title and theme under the cover; "number"
+ * only the issue number (the archive rail); "none" leaves the cover alone, for
+ * places that already print the title beside it.
+ */
+export function IssueCover({
+  issue,
+  width,
+  onPress,
+  caption = "full",
+}: {
+  issue: IssueCard;
+  width: number;
+  onPress?: () => void;
+  caption?: "full" | "number" | "none";
+}) {
   const source = imageSource(coverPath(issue));
   const height = Math.round(width * (3508 / 2480));
   return (
@@ -51,15 +66,54 @@ export function IssueCover({ issue, width, onPress }: { issue: IssueCard; width:
           </View>
         )}
       </View>
-      <Text style={type.caps}>Sayı {String(issue.number).padStart(2, "0")}</Text>
-      <Text style={styles.coverTitle} numberOfLines={2}>
-        {issue.title}
-      </Text>
-      {issue.theme ? (
+      {caption !== "none" ? <Text style={type.caps}>Sayı {String(issue.number).padStart(2, "0")}</Text> : null}
+      {caption === "full" ? (
+        <Text style={styles.coverTitle} numberOfLines={2}>
+          {issue.title}
+        </Text>
+      ) : null}
+      {caption === "full" && issue.theme && !sameWords(issue.theme, issue.title) ? (
         <Text style={type.small} numberOfLines={1}>
           {issue.theme}
         </Text>
       ) : null}
+    </Pressable>
+  );
+}
+
+/** "GOTHIC" and "Gothic" say the same thing; printing both repeats the title. */
+export function sameWords(a: string, b: string): boolean {
+  return a.trim().toLocaleLowerCase("tr") === b.trim().toLocaleLowerCase("tr");
+}
+
+/** A category as on the website: its photo, darkened, with the name and count on it. */
+export function CategoryTile({
+  name,
+  count,
+  image,
+  active,
+  onPress,
+}: {
+  name: string;
+  count?: number;
+  image: number;
+  active?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!active }}
+      accessibilityLabel={count !== undefined ? `${name}, ${count} yazı` : name}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, active && styles.tileActive, pressed && { opacity: 0.85 }]}
+    >
+      <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+      <View style={styles.tileShade} />
+      <Text style={styles.tileName} numberOfLines={2} maxFontSizeMultiplier={1.4}>
+        {name}
+      </Text>
+      {count !== undefined ? <Text style={styles.tileCount}>{count} yazı</Text> : null}
     </Pressable>
   );
 }
@@ -106,10 +160,10 @@ const styles = StyleSheet.create({
   },
   rowTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: colors.ink },
   meta: { fontFamily: fonts.italic, fontSize: 16, color: colors.muted },
-  cover: { backgroundColor: colors.night, borderRadius: radius.sm, overflow: "hidden", borderWidth: 1, borderColor: colors.rule },
+  cover: { backgroundColor: colors.night, borderRadius: radius.sm, overflow: "hidden" },
   coverFallback: { flex: 1, alignItems: "center", justifyContent: "center" },
   coverNumber: { fontFamily: fonts.displayBold, fontSize: 48, color: colors.paper },
-  coverTitle: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 21, color: colors.ink },
+  coverTitle: { fontFamily: fonts.bodySemi, fontSize: 14, lineHeight: 19, color: colors.ink },
   chip: {
     minHeight: 40,
     paddingHorizontal: space.md,
@@ -121,7 +175,12 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { fontFamily: fonts.body, fontSize: 14, color: colors.ink },
+  tile: { flex: 1, height: 92, borderRadius: radius.md, overflow: "hidden", justifyContent: "flex-end", padding: space.sm + 2, backgroundColor: colors.night },
+  tileActive: { borderWidth: 2, borderColor: colors.accent },
+  tileShade: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(54, 11, 19, 0.5)" },
+  tileName: { fontFamily: fonts.display, fontSize: 16, lineHeight: 20, color: colors.paper },
+  tileCount: { ...type.meta, color: colors.paper },
   sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  sectionAction: { minHeight: hitSize, justifyContent: "center", paddingHorizontal: space.sm },
-  sectionActionText: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.accent },
+  sectionAction: { minHeight: hitSize, justifyContent: "center", paddingLeft: space.sm },
+  sectionActionText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.accent },
 });

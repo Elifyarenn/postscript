@@ -9,11 +9,12 @@ import { Stack, router } from "expo-router";
 import { Search, Shuffle, X } from "lucide-react-native";
 import type { ArticleCard } from "@/api/magazine-types";
 import { BellButton, Wordmark } from "@/components/header-actions";
-import { ArticleRow, CategoryChip, IssueCover, SectionHeading } from "@/components/magazine/cards";
+import { ArticleRow, CategoryTile, IssueCover, SectionHeading, sameWords } from "@/components/magazine/cards";
 import { useRandomRead } from "@/components/magazine/actions";
 import { flattenArticlePages, useArticlePages, useCategories, useIssues } from "@/components/magazine/queries";
 import { Body, Button, Empty, ErrorState, IconButton, Loading, Notice, OfflineBanner } from "@/components/ui";
-import { colors, fonts, hitSize, radius, space, type } from "@/theme";
+import { categoryArt } from "@/lib/category-art";
+import { colors, control, fonts, gutter, radius, space, type } from "@/theme";
 
 export default function MagazineHome() {
   const { width } = useWindowDimensions();
@@ -39,7 +40,14 @@ export default function MagazineHome() {
   const loadMore = () => {
     if (articles.hasNextPage && !articles.isFetchingNextPage) void articles.fetchNextPage();
   };
-  const coverWidth = Math.min(220, Math.round(width * 0.42));
+  const coverWidth = Math.min(170, Math.round(width * 0.36));
+  const archive = issues.data?.value ?? [];
+  // Two tiles a row; a lone last tile keeps half the width
+  const categoryRows: { category: string; count: number; index: number }[][] = [];
+  (categories.data?.value ?? []).forEach((entry, index) => {
+    if (index % 2 === 0) categoryRows.push([]);
+    categoryRows[categoryRows.length - 1]!.push({ ...entry, index });
+  });
 
   const clear = () => {
     setDraft("");
@@ -56,24 +64,27 @@ export default function MagazineHome() {
 
   const header = useMemo(
     () => (
-      <View style={{ gap: space.xl }}>
+      <View style={{ gap: space.lg }}>
         {!filtered ? (
           <>
             {latest ? (
               <View style={styles.hero}>
-                <IssueCover issue={latest} width={coverWidth} />
-                <View style={{ flex: 1, gap: space.sm }}>
-                  <Text style={type.caps}>Yeni sayı</Text>
-                  <Text accessibilityRole="header" style={type.title}>
+                <IssueCover issue={latest} width={coverWidth} caption="none" />
+                <View style={styles.heroText}>
+                  <Text style={type.caps}>Yeni sayı · {String(latest.number).padStart(2, "0")}</Text>
+                  <Text accessibilityRole="header" style={type.title} numberOfLines={3}>
                     {latest.title}
                   </Text>
+                  {latest.theme && !sameWords(latest.theme, latest.title) ? <Text style={type.italic}>{latest.theme}</Text> : null}
                   {latest.blurb ? (
-                    <Text style={type.small} numberOfLines={5}>
+                    <Text style={type.small} numberOfLines={4}>
                       {latest.blurb}
                     </Text>
                   ) : null}
-                  <Button label="Oku" onPress={() => router.push(`/reader/${latest.number}`)} />
-                  <Button label="İçindekiler" variant="secondary" onPress={() => router.push(`/issue/${latest.number}`)} />
+                  <View style={styles.heroButtons}>
+                    <Button label="Oku" onPress={() => router.push(`/reader/${latest.number}`)} />
+                    <Button label="İçindekiler" variant="secondary" onPress={() => router.push(`/issue/${latest.number}`)} />
+                  </View>
                 </View>
               </View>
             ) : issues.isPending ? (
@@ -97,7 +108,16 @@ export default function MagazineHome() {
             </View>
             {random.error ? <Notice tone="warning">{random.error}</Notice> : null}
 
-            <SectionHeading title="Arşiv" action={{ label: "Tüm sayılar", onPress: () => router.push("/archive") }} />
+            {archive.length > 0 ? (
+              <View style={{ gap: space.sm }}>
+                <SectionHeading title="Arşiv" action={{ label: "Tüm sayılar", onPress: () => router.push("/archive") }} />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.rail}>
+                  {archive.map((issue) => (
+                    <IssueCover key={issue.number} issue={issue} width={96} caption="number" />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
           </>
         ) : null}
 
@@ -119,17 +139,21 @@ export default function MagazineHome() {
         {categories.data?.value.length ? (
           <View style={{ gap: space.sm }}>
             <SectionHeading title="Kategoriler" action={{ label: "Tümü", onPress: () => router.push("/categories") }} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {categories.data.value.map((entry) => (
-                <CategoryChip
-                  key={entry.category}
-                  name={entry.category}
-                  count={entry.count}
-                  active={category === entry.category}
-                  onPress={() => setCategory((current) => (current === entry.category ? null : entry.category))}
-                />
-              ))}
-            </ScrollView>
+            {categoryRows.map((row) => (
+              <View key={row[0]!.category} style={styles.tileRow}>
+                {row.map((entry) => (
+                  <CategoryTile
+                    key={entry.category}
+                    name={entry.category}
+                    count={entry.count}
+                    image={categoryArt(entry.category, entry.index)}
+                    active={category === entry.category}
+                    onPress={() => setCategory((current) => (current === entry.category ? null : entry.category))}
+                  />
+                ))}
+                {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
+              </View>
+            ))}
           </View>
         ) : null}
 
@@ -143,7 +167,7 @@ export default function MagazineHome() {
     ),
     // The header only depends on these
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filtered, latest, coverWidth, issues.isPending, issues.isError, random.pending, random.error, draft, categories.data, category],
+    [filtered, latest, coverWidth, archive, issues.isPending, issues.isError, random.pending, random.error, draft, categories.data, category],
   );
 
   return (
@@ -189,14 +213,21 @@ export default function MagazineHome() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space.lg, paddingBottom: space.xxl * 2, gap: 0 },
-  hero: { flexDirection: "row", gap: space.lg, alignItems: "flex-start" },
+  content: { paddingHorizontal: gutter, paddingTop: space.md, paddingBottom: space.xxl * 2 },
+  hero: { flexDirection: "row", gap: space.md, alignItems: "flex-start" },
+  heroText: { flex: 1, gap: space.xs },
+  heroButtons: { gap: space.sm, marginTop: space.sm },
+  // The rail scrolls to the screen edges while its first cover lines up with the text
+  bleed: { marginHorizontal: -gutter },
+  rail: { paddingHorizontal: gutter, gap: space.md },
+  tileRow: { flexDirection: "row", gap: space.sm },
   randomCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    padding: space.lg,
-    borderRadius: radius.lg,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm + 2,
+    borderRadius: radius.md,
     backgroundColor: colors.wine,
   },
   search: {
@@ -204,12 +235,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.sm,
     paddingLeft: space.md,
-    minHeight: hitSize,
-    borderWidth: 1,
+    minHeight: control.height,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
   },
-  searchInput: { flex: 1, fontFamily: fonts.body, fontSize: 16, color: colors.ink, paddingVertical: space.sm },
+  searchInput: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.ink, paddingVertical: space.sm },
   listHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
 });

@@ -24,7 +24,7 @@ import { AlertCircle, Eye, EyeOff, WifiOff } from "lucide-react-native";
 import { errorMessage, imageSource, isApiError } from "@/api/client";
 import type { Role } from "@/api/types";
 import { useOnline } from "@/hooks/use-online";
-import { colors, fonts, hitSize, radius, space, type } from "@/theme";
+import { colors, control, fonts, gutter, hitSize, radius, space, type } from "@/theme";
 
 /* Text ---------------------------------------------------------------- */
 
@@ -77,6 +77,7 @@ export function Button({ label, variant = "primary", loading, disabled, icon, st
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off}
+      hitSlop={compact ? (hitSize - control.compact) / 2 : undefined}
       style={({ pressed }) => [
         styles.button,
         compact && styles.buttonCompact,
@@ -86,7 +87,7 @@ export function Button({ label, variant = "primary", loading, disabled, icon, st
       {...rest}
     >
       {loading ? <ActivityIndicator color={palette.fg} /> : icon}
-      <Text style={[styles.buttonLabel, { color: palette.fg }]} maxFontSizeMultiplier={1.4}>
+      <Text style={[styles.buttonLabel, compact && styles.buttonLabelCompact, { color: palette.fg }]} maxFontSizeMultiplier={1.4}>
         {label}
       </Text>
     </Pressable>
@@ -114,7 +115,6 @@ export function IconButton({
       accessibilityLabel={badge ? `${label}, ${badge} okunmamış` : label}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={6}
       style={({ pressed }) => [styles.iconButton, { opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }, style]}
     >
       {icon}
@@ -203,7 +203,7 @@ export function Page({ children, contentStyle }: { children: ReactNode; contentS
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.paper }}
-      contentContainerStyle={[{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 2 }, contentStyle]}
+      contentContainerStyle={[{ padding: gutter, gap: space.lg, paddingBottom: space.xxl * 2 }, contentStyle]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets
@@ -316,7 +316,7 @@ export function OfflineBanner({ stale }: { stale?: boolean }) {
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: hitSize,
+    minHeight: control.height,
     paddingHorizontal: space.lg,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -325,8 +325,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: space.sm,
   },
-  buttonCompact: { minHeight: 40, paddingHorizontal: space.md },
-  buttonLabel: { fontFamily: fonts.bodySemi, fontSize: 16 },
+  buttonCompact: { minHeight: control.compact, paddingHorizontal: space.md, borderRadius: radius.pill },
+  buttonLabel: { fontFamily: fonts.bodySemi, fontSize: 15 },
+  buttonLabelCompact: { fontSize: 13 },
   iconButton: { minWidth: hitSize, minHeight: hitSize, alignItems: "center", justifyContent: "center" },
   badge: {
     position: "absolute",
@@ -341,7 +342,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeText: { color: colors.onAccent, fontSize: 11, fontFamily: fonts.bodySemi },
-  fieldLabel: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink },
+  fieldLabel: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.ink },
   field: {
     flexDirection: "row",
     alignItems: "center",
@@ -349,11 +350,11 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
-    minHeight: hitSize,
+    minHeight: control.height,
   },
-  input: { flex: 1, paddingHorizontal: space.md, paddingVertical: space.sm, fontFamily: fonts.body, fontSize: 16, color: colors.ink },
-  hint: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
-  error: { fontFamily: fonts.body, fontSize: 13, color: colors.danger },
+  input: { flex: 1, paddingHorizontal: space.md, paddingVertical: space.sm, fontFamily: fonts.body, fontSize: 15, color: colors.ink },
+  hint: { ...type.meta },
+  error: { ...type.meta, color: colors.danger },
   checkRow: { flexDirection: "row", gap: space.md, alignItems: "flex-start", minHeight: hitSize, paddingVertical: space.xs },
   checkBox: {
     width: 24,
@@ -365,11 +366,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 2,
   },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: space.lg, gap: space.sm },
+  card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md, gap: space.sm },
   notice: { backgroundColor: colors.surface, borderLeftWidth: 4, padding: space.md, gap: space.xs, borderRadius: radius.sm },
-  roleBadge: { borderWidth: 1, borderColor: colors.rule, borderRadius: radius.pill, paddingHorizontal: 6, paddingVertical: 1 },
+  roleBadge: { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.rule, borderRadius: radius.pill, paddingHorizontal: 6, paddingVertical: 1 },
   roleText: { fontFamily: fonts.bodySemi, fontSize: 11, color: colors.rule },
-  state: { flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl, gap: space.md, minHeight: 240 },
-  offline: { flexDirection: "row", gap: space.sm, alignItems: "center", backgroundColor: colors.night, paddingHorizontal: space.lg, paddingVertical: space.sm },
+  state: { flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl, gap: space.md, minHeight: 200 },
+  offline: { flexDirection: "row", gap: space.sm, alignItems: "center", backgroundColor: colors.night, paddingHorizontal: gutter, paddingVertical: space.sm },
   offlineText: { color: colors.onAccent, fontFamily: fonts.body, fontSize: 13, flex: 1 },
 });

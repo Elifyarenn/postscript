@@ -50,17 +50,44 @@ export const fonts = {
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
-export const radius = { sm: 4, md: 8, lg: 14, pill: 999 } as const;
+/** Every screen's left and right margin. */
+export const gutter = space.lg;
 
-/** Minimum touch target, per the requirement of 44–48 dp. */
-export const hitSize = 48;
+export const radius = { sm: 4, md: 8, lg: 12, pill: 999 } as const;
+
+/** Minimum touch target (44 dp). Smaller visible controls reach it with hitSlop. */
+export const hitSize = 44;
+
+/** Shared control sizes, so buttons and bars line up across screens. */
+export const control = {
+  /** Regular button and input height. */
+  height: 44,
+  /** Compact button (follow, join); its hitSlop restores 44 dp. */
+  compact: 32,
+  /** Top bar height without the status bar. */
+  header: 54,
+  /** Bottom tab bar height without the home indicator. */
+  tabBar: 58,
+  tabIcon: 23,
+  avatar: 40,
+} as const;
+
+/** Muted paper for inactive tabs on the dark bars. */
+export const onDarkMuted = "rgba(222, 210, 199, 0.55)";
 
 export const type = {
-  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: colors.ink },
-  title: { fontFamily: fonts.display, fontSize: 22, lineHeight: 28, color: colors.ink },
-  heading: { fontFamily: fonts.bodySemi, fontSize: 18, lineHeight: 24, color: colors.ink },
-  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24, color: colors.ink },
-  small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted },
+  /** Screen titles. */
+  display: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: colors.ink },
+  /** Section headings. */
+  title: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: colors.ink },
+  heading: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 22, color: colors.ink },
+  body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.ink },
+  /** Usernames. */
+  name: { fontFamily: fonts.bodySemi, fontSize: 14, lineHeight: 19, color: colors.ink },
+  /** Secondary sentences (descriptions, hints). */
+  small: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.muted },
+  /** Dates and counts. */
+  meta: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: colors.muted },
   caps: {
     fontFamily: fonts.display,
     fontSize: 12,
@@ -68,7 +95,7 @@ export const type = {
     textTransform: "uppercase" as const,
     color: colors.rule,
   },
-  italic: { fontFamily: fonts.italic, fontSize: 18, lineHeight: 24, color: colors.muted },
+  italic: { fontFamily: fonts.italic, fontSize: 17, lineHeight: 22, color: colors.muted },
 } as const;
 
 export const shadow = Platform.select({

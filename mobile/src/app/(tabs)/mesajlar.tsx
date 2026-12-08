@@ -3,11 +3,11 @@
  * conversation starts from the member's mutual follows. Text only: no
  * attachments, calls or presence, as on the web.
  */
-import { useLayoutEffect, useState } from "react";
-import { FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { useLayoutEffect, useMemo, useState } from "react";
+import { FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { useIsFocused, useNavigation } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { SquarePen } from "lucide-react-native";
+import { Search, SquarePen, X } from "lucide-react-native";
 import { api } from "@/api/client";
 import type { ConversationSummary } from "@/api/types";
 import type { MembersResponse } from "@/api/community-types";
@@ -17,7 +17,7 @@ import { go } from "@/components/community/hooks";
 import { MemberRow, SignInGate } from "@/components/community/widgets";
 import { useSession } from "@/lib/session";
 import { fullDate, relativeTime } from "@/lib/time";
-import { colors, fonts, space, type } from "@/theme";
+import { colors, control, fonts, gutter, radius, space, type } from "@/theme";
 
 export default function MessagesTab() {
   const navigation = useNavigation();
@@ -29,7 +29,7 @@ export default function MessagesTab() {
       headerRight: () =>
         signedIn ? (
           <View style={{ flexDirection: "row" }}>
-            <IconButton label="Yeni konuşma" icon={<SquarePen color={colors.onAccent} size={22} />} onPress={() => setPicker(true)} />
+            <IconButton label="Yeni konuşma" icon={<SquarePen color={colors.paper} size={22} />} onPress={() => setPicker(true)} />
             <BellButton />
           </View>
         ) : null,
@@ -49,12 +49,25 @@ export default function MessagesTab() {
 
 function Conversations({ onNew }: { onNew: () => void }) {
   const focused = useIsFocused();
+  const [filter, setFilter] = useState("");
   const query = useQuery({
     queryKey: ["conversations"],
     queryFn: () => api<{ conversations: ConversationSummary[] }>("/conversations"),
     // A light refresh only while the list is on screen; there is no live socket
     refetchInterval: focused ? 20_000 : false,
   });
+
+  // Filters the conversations already loaded, by the other member's name or the last message
+  const all = query.data?.conversations;
+  const shown = useMemo(() => {
+    const needle = filter.trim().toLocaleLowerCase("tr");
+    if (!all || !needle) return all ?? [];
+    return all.filter(
+      (item) =>
+        (item.other.username ?? "").toLocaleLowerCase("tr").includes(needle) ||
+        item.lastMessage.body.toLocaleLowerCase("tr").includes(needle),
+    );
+  }, [all, filter]);
 
   if (query.isPending) return <Loading />;
   if (query.isError) {
@@ -69,12 +82,36 @@ function Conversations({ onNew }: { onNew: () => void }) {
   return (
     <View style={{ flex: 1 }}>
       <OfflineBanner stale />
+      {query.data.conversations.length > 0 ? (
+        <View style={styles.search}>
+          <Search color={colors.muted} size={16} />
+          <TextInput
+            value={filter}
+            onChangeText={setFilter}
+            placeholder="Konuşmalarda ara"
+            placeholderTextColor={colors.muted}
+            accessibilityLabel="Konuşmalarda ara"
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            style={styles.searchInput}
+            maxLength={60}
+          />
+          {filter ? <IconButton label="Aramayı temizle" icon={<X color={colors.muted} size={16} />} onPress={() => setFilter("")} /> : null}
+        </View>
+      ) : null}
       <FlatList
-        data={query.data.conversations}
+        data={shown}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         keyExtractor={(item) => item.conversationId}
         renderItem={({ item }) => <ConversationRow item={item} />}
         ListEmptyComponent={
+          filter.trim() ? (
+            <Empty title="Sonuç yok" body="Bu aramayla eşleşen bir konuşma bulunamadı." />
+          ) : (
           <Empty title="Henüz mesajınız yok" body="Karşılıklı takipleştiğiniz üyelerle konuşma başlatabilirsiniz." action={{ label: "Yeni konuşma", onPress: onNew }} />
+          )
         }
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.wine} />}
         contentContainerStyle={{ flexGrow: 1 }}
@@ -94,7 +131,7 @@ function ConversationRow({ item }: { item: ConversationSummary }) {
       accessibilityLabel={`${name ? `@${name}` : "Silinmiş hesap"} ile konuşma${unread ? `, ${item.unread} okunmamış` : ""}`}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
     >
-      <Avatar username={name} url={item.other.avatarUrl} size={48} />
+      <Avatar username={name} url={item.other.avatarUrl} size={44} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={styles.head}>
           <Text style={[styles.name, unread && { fontFamily: fonts.bodyBold }]} numberOfLines={1}>
@@ -105,10 +142,10 @@ function ConversationRow({ item }: { item: ConversationSummary }) {
             {relativeTime(item.lastMessage.createdAt)}
           </Text>
         </View>
-        <Body muted numberOfLines={1} style={unread ? { color: colors.ink } : undefined}>
+        <Text numberOfLines={1} style={[styles.preview, unread && styles.previewUnread]}>
           {item.lastMessage.isOwn ? "Siz: " : ""}
           {item.lastMessage.body}
-        </Body>
+        </Text>
       </View>
       {unread ? (
         <View style={styles.unread}>
@@ -134,7 +171,7 @@ function NewConversation({ visible, onClose }: { visible: boolean; onClose: () =
             <Text style={styles.closeText}>Kapat</Text>
           </Pressable>
         </View>
-        <Body muted style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
+        <Body muted style={{ paddingHorizontal: gutter, paddingBottom: space.sm }}>
           Karşılıklı takipleştiğiniz üyeler. Diğer üyelere profillerinden yazabilirsiniz; mesaj ayarlarına göre gönderim kapalı olabilir.
         </Body>
         {query.isPending ? (
@@ -163,21 +200,36 @@ function NewConversation({ visible, onClose }: { visible: boolean; onClose: () =
 }
 
 const styles = StyleSheet.create({
+  search: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    marginHorizontal: gutter,
+    marginVertical: space.sm,
+    paddingLeft: space.md,
+    minHeight: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+  },
+  searchInput: { flex: 1, ...type.body, fontSize: 14, paddingVertical: 6 },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
+    paddingHorizontal: gutter,
+    paddingVertical: space.sm + 2,
+    minHeight: 64,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
   },
   head: { flexDirection: "row", alignItems: "center", gap: 6 },
-  name: { fontFamily: fonts.bodySemi, fontSize: 16, color: colors.ink, flexShrink: 1 },
-  time: { marginLeft: "auto", fontFamily: fonts.body, fontSize: 13, color: colors.muted },
-  unread: { minWidth: 24, height: 24, borderRadius: 12, backgroundColor: colors.wine, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  unreadText: { color: colors.onAccent, fontFamily: fonts.bodySemi, fontSize: 12 },
-  sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: space.lg },
-  close: { minHeight: 48, minWidth: 48, justifyContent: "center", alignItems: "flex-end" },
-  closeText: { fontFamily: fonts.bodySemi, fontSize: 16, color: colors.accent },
+  name: { ...type.name, fontSize: 15, flexShrink: 1 },
+  time: { marginLeft: "auto", ...type.meta },
+  preview: { ...type.small, fontSize: 14 },
+  previewUnread: { color: colors.ink, fontFamily: fonts.bodySemi },
+  unread: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.wine, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
+  unreadText: { color: colors.onAccent, fontFamily: fonts.bodySemi, fontSize: 11 },
+  sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingVertical: space.md },
+  close: { minHeight: control.height, minWidth: control.height, justifyContent: "center", alignItems: "flex-end" },
+  closeText: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.accent },
 });

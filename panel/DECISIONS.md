@@ -15920,3 +15920,39 @@ değişmedi.
 
 **Doğrulama:** `article-profiles.test.ts` (`hasProfileArticles`: atama yok / yayımlanmamış
 yazı / yayımlanmış yazı).
+
+## D-408 — Mobil uygulama: sıkı yerleşim, ortak tokenlar, profil sekmesi = topluluk profili, OTA
+
+**Neden:** Ürün sahibi ilk APK'yı denedikten sonra (2026-12-08) uygulamanın fazla iri ve
+dağınık durduğunu, bazı ekranların web'den farklı davrandığını söyledi; bordo ve sıcak
+kâğıt paleti ile Bodoni Moda / Source Serif 4 korunarak sıkılaştırılmasını istedi.
+
+**Ne:**
+- `mobile/src/theme`: ortak ölçüler tek yerde: yatay boşluk 16 dp (`gutter`), dokunma alanı
+  44 dp (`hitSize`), düğme 44 / kompakt 32 dp (+ `hitSlop` ile 44), üst bar 54 dp, alt bar
+  58 dp, sekme ikonu 23 dp, avatar 40 dp. Yazı: ekran başlığı 24, gövde 15, kullanıcı adı
+  14–15, tarih ve ikincil bilgi 12 sp. Kartlarda kalın çerçeve yok.
+- Üst bardaki logo açık kâğıt renginde; aktif sekme açık kâğıt, pasifler düşük kontrastta.
+- Topluluk: takip önerileri yatay kaydırılan 128 dp kartlar. Gönderide ad, rol ve tarih tek
+  satırda; beş etkileşim eşit aralıkta.
+- Keşfet: arama yalnızca Üyeler sekmesinde. **Popüler gönderilerde 30 gün sınırı mobilde
+  kaldırıldı** (`listExplorePosts(…, { windowDays: null })`); sıralama aynı (beğeni →
+  paylaşım → yenilik). Web 30 günde kalır. Aday 200 gönderi artık en yeni 200 değil, aynı
+  kurala göre SQL'de seçilir; eski ama sevilen gönderi dışarıda kalmaz.
+- Topluluk satırları ve dergi kategorileri web'in kategori görselleriyle
+  (`mobile/src/lib/category-art.ts`, eşleştirme `panel/src/lib/site.ts` ile aynı kural).
+- Dergi: yeni sayıda kapak solda, bilgi ve düğmeler sağda; kapağın altındaki başlık
+  tekrarı ve tema başlıkla aynıysa tema satırı kaldırıldı. Arşiv kapakları yatay şerit,
+  kategoriler iki sütunlu görselli kartlar.
+- Profil sekmesi doğrudan kullanıcının topluluk profili (`MemberProfile`, /u/[username] ile
+  aynı bileşen). Sekmeler: Gönderiler, Yanıtlar, Dergi Yazıları (D-407 kuralı), Beğeniler.
+  Kaydedilenler, anonim kutu, moderasyon, indirilen sayılar, hesap ayarları ve çıkış sağ
+  üstteki ayarlar menüsünde; çıkış onay ister.
+- Mesajlar: yüklü konuşmalarda ad ya da son mesaja göre arama; satırda 44 dp avatar.
+- OTA: `expo-updates` eklendi (`runtimeVersion: appVersion`, kanallar development /
+  preview / production). Bundan sonraki JS ve görsel değişiklikleri `eas update` ile gider;
+  bunun için bir kez yeni APK gerekir, ilk APK'da `expo-updates` yoktu.
+
+**Doğrulama:** mobil tsc + lint temiz, jest 50/50 (`category-art.test.ts` yeni), Android
+export başarılı. Panel: `posts.test.ts` "listExplorePosts window" testi; sıralama sorgusu
+üretimde salt okunur çalıştırıldı.

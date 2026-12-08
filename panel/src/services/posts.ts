@@ -24,6 +24,7 @@ import {
   ne,
   notInArray,
   or,
+  sql,
   type SQL,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -584,23 +585,35 @@ export async function listHomeFeedPage(actor: Actor, limit = 50, before: PageCur
 }
 
 /** Explore: the last thirty days' top-level posts, ranked by a plain rule. */
-export async function listExplorePosts(actor: Actor, limit = 30): Promise<PostView[]> {
+/**
+ * The most liked, then reposted, then newest top-level posts. The web keeps
+ * the last 30 days; the app passes `windowDays: null` for all time (D-406).
+ * Candidates are picked by the same rule in SQL, so an old popular post is
+ * not crowded out by the newest 200.
+ */
+export async function listExplorePosts(
+  actor: Actor,
+  limit = 30,
+  { windowDays = EXPLORE_WINDOW_DAYS }: { windowDays?: number | null } = {},
+): Promise<PostView[]> {
   assertMayPost(actor);
-  const since = new Date(Date.now() - EXPLORE_WINDOW_DAYS * 86_400_000);
+  const since = windowDays === null ? null : new Date(Date.now() - windowDays * 86_400_000);
+  const likes = sql<number>`(select count(*) from ${postLikes} where ${postLikes.postId} = ${posts.id})`;
+  const reposts = sql<number>`(select count(*) from ${postReposts} where ${postReposts.postId} = ${posts.id})`;
 
-  const [blocked, recent] = await Promise.all([
+  const [blocked, candidates] = await Promise.all([
     blockedIdsFor(actor.id),
     db
       .select({ postId: posts.id, at: posts.createdAt })
       .from(posts)
-      .where(and(isNull(posts.replyToId), isNull(posts.deletedAt), gte(posts.createdAt, since)))
-      .orderBy(desc(posts.createdAt))
+      .where(and(isNull(posts.replyToId), isNull(posts.deletedAt), since ? gte(posts.createdAt, since) : undefined))
+      .orderBy(desc(likes), desc(reposts), desc(posts.createdAt))
       .limit(200),
   ]);
 
   const views = await hydrate(
     actor.id,
-    recent.map((row) => ({ ...row, repostedBy: null })),
+    candidates.map((row) => ({ ...row, repostedBy: null })),
     blocked,
   );
   return rankExplorePosts(views).slice(0, limit);

@@ -4,20 +4,20 @@
  * magazine stays readable without an account.
  */
 import { useLayoutEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import type { FeedPage } from "@/api/types";
+import type { FeedPage, MemberListItem } from "@/api/types";
 import { BellButton, Wordmark } from "@/components/header-actions";
-import { Body, Button, Card, Caps, Title } from "@/components/ui";
+import { Avatar, Body, Button, Caps, Title } from "@/components/ui";
 import { CommunitiesList } from "@/components/community/communities-list";
 import { ComposeButton } from "@/components/community/compose-button";
 import { go, useFollow } from "@/components/community/hooks";
 import { PostList } from "@/components/community/post-list";
-import { MemberRow, Segmented, SignInGate } from "@/components/community/widgets";
+import { Segmented, SignInGate } from "@/components/community/widgets";
 import { useSession } from "@/lib/session";
-import { colors, space } from "@/theme";
+import { colors, fonts, gutter, radius, space, type } from "@/theme";
 
 type Segment = "feed" | "communities";
 
@@ -68,38 +68,37 @@ function Feed() {
   const suggestions = query.data?.pages[0]?.suggestions ?? [];
   const [followed, setFollowed] = useState<Set<string>>(new Set());
 
+  const toggleFollow = async (username: string, on: boolean) => {
+    if (await follow(username, !on)) {
+      setFollowed((current) => {
+        const next = new Set(current);
+        if (on) next.delete(username);
+        else next.add(username);
+        return next;
+      });
+    }
+  };
+
   const header =
     suggestions.length > 0 ? (
-      <Card style={styles.suggestions}>
-        <Caps style={{ paddingHorizontal: space.lg }}>Takip edebileceğin üyeler</Caps>
-        {suggestions.map((member) => {
-          const on = followed.has(member.username);
-          return (
-            <MemberRow
+      <View style={styles.suggestions}>
+        <View style={styles.suggestionsHead}>
+          <Caps>Takip edebileceğin üyeler</Caps>
+          <Pressable accessibilityRole="link" onPress={() => go("/kesfet")} hitSlop={12}>
+            <Text style={styles.more}>Tümü</Text>
+          </Pressable>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
+          {suggestions.map((member) => (
+            <SuggestionCard
               key={member.username}
               member={member}
-              right={
-                <Button
-                  compact
-                  label={on ? "Takiptesin" : "Takip et"}
-                  variant={on ? "secondary" : "primary"}
-                  onPress={async () => {
-                    if (await follow(member.username, !on)) {
-                      setFollowed((current) => {
-                        const next = new Set(current);
-                        if (on) next.delete(member.username);
-                        else next.add(member.username);
-                        return next;
-                      });
-                    }
-                  }}
-                />
-              }
+              following={followed.has(member.username)}
+              onToggle={() => void toggleFollow(member.username, followed.has(member.username))}
             />
-          );
-        })}
-        <Button label="Keşfet’e git" variant="ghost" onPress={() => go("/kesfet")} />
-      </Card>
+          ))}
+        </ScrollView>
+      </View>
     ) : null;
 
   return (
@@ -112,6 +111,23 @@ function Feed() {
         action: { label: "Keşfet’e git", onPress: () => go("/kesfet") },
       }}
     />
+  );
+}
+
+function SuggestionCard({ member, following, onToggle }: { member: MemberListItem; following: boolean; onToggle: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`@${member.username} profili`}
+      onPress={() => go(`/u/${member.username}`)}
+      style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}
+    >
+      <Avatar username={member.username} url={member.avatarUrl} size={52} />
+      <Text style={styles.cardName} numberOfLines={1}>
+        @{member.username}
+      </Text>
+      <Button compact label={following ? "Takiptesin" : "Takip et"} variant={following ? "secondary" : "primary"} onPress={onToggle} style={{ alignSelf: "stretch" }} />
+    </Pressable>
   );
 }
 
@@ -135,7 +151,12 @@ function CommunityIntro() {
 }
 
 const styles = StyleSheet.create({
-  suggestions: { margin: space.md, gap: space.xs, paddingHorizontal: 0 },
+  suggestions: { paddingVertical: space.md, gap: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  suggestionsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter },
+  more: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.accent },
+  rail: { paddingHorizontal: gutter, gap: space.sm },
+  card: { width: 128, alignItems: "center", gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface },
+  cardName: { ...type.name, maxWidth: "100%" },
   introBand: { backgroundColor: colors.night, padding: space.xl, gap: space.sm },
   introKicker: { color: colors.paper, fontFamily: "BodoniModa_600SemiBold", letterSpacing: 1.6, textTransform: "uppercase", fontSize: 12 },
   introTitle: { color: colors.onAccent, fontFamily: "BodoniModa_700Bold", fontSize: 28, lineHeight: 34 },

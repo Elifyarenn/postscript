@@ -1,20 +1,39 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com", "EXPO_PUBLIC_EAS_PROJECT_ID": "d0c56e62-e373-402b-bbf7-32d42891edbb" }
+      "env": {
+        "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com",
+        "EXPO_PUBLIC_EAS_PROJECT_ID": "d0c56e62-e373-402b-bbf7-32d42891edbb"
+      },
+      "channel": "development"
     },
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com", "EXPO_PUBLIC_EAS_PROJECT_ID": "d0c56e62-e373-402b-bbf7-32d42891edbb" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com",
+        "EXPO_PUBLIC_EAS_PROJECT_ID": "d0c56e62-e373-402b-bbf7-32d42891edbb"
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com", "EXPO_PUBLIC_EAS_PROJECT_ID": "d0c56e62-e373-402b-bbf7-32d42891edbb" }
+      "env": {
+        "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com",
+        "EXPO_PUBLIC_EAS_PROJECT_ID": "d0c56e62-e373-402b-bbf7-32d42891edbb"
+      },
+      "channel": "production"
     }
   },
-  "submit": { "production": {} }
+  "submit": {
+    "production": {}
+  }
 }

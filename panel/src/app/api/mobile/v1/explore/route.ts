@@ -1,5 +1,5 @@
 /**
- * GET /api/mobile/v1/explore — the ranked posts of the last 30 days (likes,
+ * GET /api/mobile/v1/explore — the ranked posts of all time (likes,
  * then reposts, then recency; a plain rule, not a recommendation), member
  * suggestions and the open communities.
  */
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     const { user } = await requireMobileAuth(request);
     const actor = { ...user };
     const [posts, suggestions, communities] = await Promise.all([
-      listExplorePosts(actor, 30),
+      listExplorePosts(actor, 30, { windowDays: null }),
       suggestMembers(actor, 8),
       listCommunities(actor),
     ]);

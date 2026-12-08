@@ -8,12 +8,12 @@ import { memo, useState } from "react";
 import { Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { Bookmark, Heart, MessageCircle, MoreHorizontal, Repeat2 } from "lucide-react-native";
 import type { Post } from "@/api/types";
-import { Avatar, IconButton, RoleBadge } from "@/components/ui";
+import { Avatar, RoleBadge } from "@/components/ui";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { webUrlFor } from "@/lib/links";
 import { useSession } from "@/lib/session";
 import { fullDate, relativeTime } from "@/lib/time";
-import { colors, fonts, space } from "@/theme";
+import { colors, control, fonts, gutter, hitSize, space, type } from "@/theme";
 import { go, usePostActions } from "./hooks";
 import { segmentPostBody } from "./post-text";
 import { ActionSheet, type SheetAction } from "./widgets";
@@ -64,15 +64,15 @@ function PostCardInner({ post, linked = true, onRemoved }: Props) {
       ) : null}
       <View style={styles.row}>
         <Pressable onPress={() => go(`/u/${post.author.username}`)} accessibilityRole="link" accessibilityLabel={`@${post.author.username} profili`} hitSlop={4}>
-          <Avatar username={post.author.username} url={post.author.avatarUrl} size={44} />
+          <Avatar username={post.author.username} url={post.author.avatarUrl} size={control.avatar} />
         </Pressable>
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1, gap: 2 }}>
           <View style={styles.head}>
             <Text style={styles.handle} numberOfLines={1} onPress={() => go(`/u/${post.author.username}`)}>
               @{post.author.username}
             </Text>
             <RoleBadge role={post.author.role} isMainEditor={post.author.isMainEditor} />
-            <Text style={styles.time} accessibilityLabel={fullDate(post.createdAt)}>
+            <Text style={styles.time} numberOfLines={1} accessibilityLabel={fullDate(post.createdAt)}>
               · {when}
             </Text>
           </View>
@@ -126,7 +126,7 @@ function PostCardInner({ post, linked = true, onRemoved }: Props) {
               icon={<Bookmark size={20} color={post.viewerBookmarked ? colors.accent : colors.muted} fill={post.viewerBookmarked ? colors.accent : "transparent"} />}
               onPress={() => requireAuth(`/post/${post.id}`) && void toggle(post, "bookmark")}
             />
-            <IconButton label="Diğer işlemler" icon={<MoreHorizontal size={20} color={colors.muted} />} onPress={() => setMenu(true)} />
+            <Action label="Diğer işlemler" icon={<MoreHorizontal size={20} color={colors.muted} />} onPress={() => setMenu(true)} />
           </View>
         </View>
       </View>
@@ -155,23 +155,24 @@ export const PostCard = memo(PostCardInner);
 
 const styles = StyleSheet.create({
   card: {
-    paddingHorizontal: space.lg,
+    paddingHorizontal: gutter,
     paddingTop: space.md,
-    paddingBottom: space.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
     backgroundColor: colors.paper,
   },
   row: { flexDirection: "row", gap: space.md },
-  head: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
-  handle: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink, flexShrink: 1 },
-  time: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
-  context: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: 56, marginBottom: 4 },
-  contextText: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
-  community: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.rule },
-  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23, color: colors.ink },
+  // One line: a long handle shrinks before the role and the date do
+  head: { flexDirection: "row", alignItems: "center", gap: 6 },
+  handle: { ...type.name, fontSize: 15, flexShrink: 1 },
+  time: { ...type.meta, flexShrink: 0 },
+  context: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: control.avatar + space.md, marginBottom: 4 },
+  contextText: { ...type.meta },
+  community: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.rule },
+  body: { ...type.body },
   mention: { color: colors.wine, fontFamily: fonts.bodySemi },
-  actions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginLeft: -space.sm },
-  action: { minWidth: 48, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space.sm },
-  count: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
+  // Five equal slots, so the icons sit at even intervals
+  actions: { flexDirection: "row", alignItems: "center", marginLeft: -space.sm },
+  action: { flex: 1, minHeight: hitSize, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space.sm },
+  count: { ...type.meta },
 });
