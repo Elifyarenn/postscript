@@ -126,7 +126,7 @@ const PUSHABLE_PATH = /^\/(social\/posts\/[0-9a-f-]{36}|social\/u\/[a-z0-9_.]{1,
  * screen and asks the server again whether the member may see it.
  */
 const TEAM_PUSHABLE_PATH =
-  /^\/(writer(\/(articles(\/[0-9a-f-]{36})?|topics|agreement|announcements))?|editor(\/(articles(\/[0-9a-f-]{36})?|topics|issues|announcements))?|admin(\/(applications|cizimler|audit|announcements|community\/reports|users\/[0-9a-f-]{36}|agreements(\/imza)?))?|cizer(\/cizimler)?)$/;
+  /^\/(writer(\/(articles(\/[0-9a-f-]{36})?|topics|agreement|announcements))?|editor(\/(articles(\/[0-9a-f-]{36})?|topics|issues|announcements|mail|media))?|admin(\/(applications|cizimler|audit|announcements|community\/reports|users\/[0-9a-f-]{36}|agreements(\/imza)?|mail))?|cizer(\/cizimler)?)$/;
 
 export function pushableHref(href: string | null | undefined, app: PushApp = "reader"): string | null {
   if (!href) return null;

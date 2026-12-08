@@ -32,6 +32,7 @@ import { listOwnContributorDocuments } from "@/services/contributor-documents";
 import { listOwnSignedContracts, MAX_SIGNED_CONTRACT_MB } from "@/services/signed-contracts";
 import { listIssuesForIllustrations, listOwnIllustrations } from "@/services/illustrations";
 import { MAX_ILLUSTRATION_MB } from "@/lib/illustration";
+import { currentKvkk, needsKvkkNotice } from "@/services/kvkk";
 import { illustrator, type TeamView } from "./core";
 import { agreementData } from "./writer";
 
@@ -109,12 +110,16 @@ export const teamAccount: TeamView = async (c) => {
     const uri = otpauthUri(secret, profile!.email);
     twoFactorSetup = { secret, uri, qrPng: await QRCode.toDataURL(uri, { width: 240, margin: 1 }) };
   }
-  const [recoveryCodesLeft, documents, signedUploads] = await Promise.all([
+  const [recoveryCodesLeft, documents, signedUploads, kvkk] = await Promise.all([
     profile!.totpEnabledAt ? countRecoveryCodesLeft(profile!.id) : Promise.resolve(0),
     listOwnContributorDocuments({ ...c.user }),
     listOwnSignedContracts({ ...c.user }),
+    currentKvkk(),
   ]);
   return {
+    kvkk: kvkk
+      ? { version: kvkk.version, title: kvkk.title, needsNotice: needsKvkkNotice(profile!.kvkkConsentVersion, kvkk) }
+      : null,
     profile: {
       displayName: profile!.displayName,
       penName: profile!.penName,
@@ -124,6 +129,7 @@ export const teamAccount: TeamView = async (c) => {
       phone: profile!.phone,
       birthDate: profile!.birthDate,
       bio: profile!.bio,
+      socialLinks: profile!.socialLinks ?? {},
       role: profile!.role,
       writerStatus: profile!.writerStatus,
       editorStatus: profile!.editorStatus,
@@ -151,4 +157,22 @@ export const illustratorDrawings: TeamView = async (c) => {
   const user = await illustrator(c);
   const [items, issues] = await Promise.all([listOwnIllustrations({ ...user }), listIssuesForIllustrations()]);
   return { items, issues, maxMb: MAX_ILLUSTRATION_MB, signsContract: needsAuthorAgreement(user) };
+};
+
+/** The panel guides (D-384) this person may read, or one of them by `key`. */
+export const teamGuide: TeamView = async (c) => {
+  const { GUIDES } = await import("@/lib/panel-guides/help");
+  const [row] = await db.select({ isIllustrator: users.isIllustrator }).from(users).where(eq(users.id, c.user.id)).limit(1);
+  const editor = canAccessEditorPanel(c.user);
+  const open: Record<keyof typeof GUIDES, boolean> = {
+    admin: canAccessAdminPanel(c.user),
+    mainEditor: editor && (c.user.role === "admin" || c.user.isMainEditor),
+    editor,
+    writer: canAccessWriterPanel(c.user),
+    illustrator: canAccessIllustratorPanel(c.user, row?.isIllustrator === true),
+  };
+  const keys = (Object.keys(GUIDES) as (keyof typeof GUIDES)[]).filter((key) => open[key]);
+  const wanted = c.query.get("key");
+  const key = keys.find((value) => value === wanted) ?? keys[0] ?? null;
+  return { keys: keys.map((value) => ({ key: value, title: GUIDES[value].title })), key, guide: key ? GUIDES[key] : null };
 };

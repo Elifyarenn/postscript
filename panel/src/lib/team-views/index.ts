@@ -13,6 +13,7 @@ import * as account from "./account";
 export const TEAM_VIEWS: Record<string, TeamView> = {
   "team.me": account.teamMe,
   "account": account.teamAccount,
+  "guide": account.teamGuide,
   "writer.overview": writer.writerOverview,
   "writer.topics": writer.writerTopics,
   "writer.articles": writer.writerArticles,

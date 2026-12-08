@@ -22,6 +22,8 @@ import { GET as getPreferences, PUT as putPreferences } from "@/app/api/mobile/v
 import { GET as notificationsRoute } from "@/app/api/mobile/v1/notifications/route";
 import { GET as view } from "@/app/api/mobile/v1/team/views/[name]/route";
 import { POST as action } from "@/app/api/mobile/v1/team/actions/[name]/route";
+import { GET as teamFile } from "@/app/api/mobile/v1/team/files/[...path]/route";
+import { POST as teamPageUpload } from "@/app/api/mobile/v1/team/issue-pages/[id]/route";
 import { resetTables, setupTestDatabase, teardownTestDatabase } from "../helpers/db";
 import { actorOf, createUser, noMeta, TEST_PASSWORD } from "../helpers/factories";
 
@@ -245,5 +247,61 @@ describe("Team actions through the bearer bridge (D-409)", () => {
 
   it("lists every exported panel action", () => {
     expect(Object.keys(TEAM_ACTIONS)).toEqual(expect.arrayContaining(["writer.submitTopic", "editor.transitionArticle", "admin.changeRole", "cizer.uploadIllustration", "account.enableTwoFactor"]));
+  });
+});
+
+describe("Team private files and guides (D-409)", () => {
+  const file = (path: string, token?: string) => teamFile(call(`/team/files/${path}`, { token }), { params: Promise.resolve({ path: path.split("/") }) });
+  const someId = "00000000-0000-4000-8000-000000000000";
+
+  it("opens only the four file shapes, and only with a session", async () => {
+    const writer = await createUser({ role: "writer", writerStatus: "active", emailVerified: true });
+    const token = await signIn(writer);
+    expect((await file(`contributor-document/${someId}`)).status).toBe(401);
+    expect((await file(`passwords/${someId}`, token)).status).toBe(404);
+    expect((await file("licence/not-a-uuid", token)).status).toBe(404);
+    expect((await file(`toString/${someId}`, token)).status).toBe(404);
+    expect((await file(`licence/${someId}/extra`, token)).status).toBe(404);
+    expect((await file(`licence/${someId}`, token)).status).toBe(404);
+    expect((await file("export/passwords.csv", token)).status).toBe(404);
+    expect((await file("export/audit.csv")).status).toBe(401);
+    expect([403, 404]).toContain((await file("export/audit.csv", token)).status);
+    expect([403, 404]).toContain((await file("export/team-memberships.json", token)).status);
+  });
+
+  it("checks page pictures and page uploads like the panel does", async () => {
+    const writer = await createUser({ role: "writer", writerStatus: "active", emailVerified: true });
+    const token = await signIn(writer);
+    expect((await file(`issue-page/${someId}`, token)).status).toBe(404);
+    expect((await file(`issue-page/${someId}/${someId}`, token)).status).toBe(404);
+    const upload = (id: string, bearer?: string) => {
+      const form = new FormData();
+      form.append("file", new File([new Uint8Array([1, 2, 3])], "sayfa.png", { type: "image/png" }));
+      return teamPageUpload(
+        new Request(`${BASE}/team/issue-pages/${id}`, { method: "POST", headers: bearer ? { authorization: `Bearer ${bearer}` } : {}, body: form }),
+        { params: Promise.resolve({ id }) },
+      );
+    };
+    expect((await upload(someId)).status).toBe(401);
+    expect((await upload("not-a-uuid", token)).status).toBe(404);
+    expect((await upload(someId, token)).status).toBe(403);
+  });
+
+  it("lets an admin download the audit export", async () => {
+    const admin = await staff({ role: "admin", emailVerified: true });
+    const token = await signIn(admin);
+    const response = await file("export/audit.csv", token);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("csv");
+  });
+
+  it("shows a writer only the writer guide", async () => {
+    const writer = await createUser({ role: "writer", writerStatus: "active", emailVerified: true });
+    const token = await signIn(writer);
+    const response = await view(call("/team/views/guide?key=admin", { token }), params("guide"));
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { keys: { key: string }[]; key: string };
+    expect(body.keys.map((row) => row.key)).toEqual(["writer"]);
+    expect(body.key).toBe("writer");
   });
 });

@@ -1,0 +1,39 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com",
+        "EXPO_PUBLIC_EAS_PROJECT_ID": "43d7a7ae-04e4-4e8b-bdd6-8fe74e6d2483"
+      },
+      "channel": "team-development"
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com",
+        "EXPO_PUBLIC_EAS_PROJECT_ID": "43d7a7ae-04e4-4e8b-bdd6-8fe74e6d2483"
+      },
+      "channel": "team-preview"
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_SITE_ORIGIN": "https://www.postscriptmag.com",
+        "EXPO_PUBLIC_EAS_PROJECT_ID": "43d7a7ae-04e4-4e8b-bdd6-8fe74e6d2483"
+      },
+      "channel": "team-production"
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

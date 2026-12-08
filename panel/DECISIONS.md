@@ -15993,3 +15993,30 @@ Server Action'ı doğrudan REST gibi çağırmak da olmaz: action kimliği derle
 uygulanmadı; push ve deploy kullanıcı onayına bağlı.
 
 **Doğrulama:** `tests/integration/team-api.test.ts` (12 test).
+
+## D-410 — PostScript Team uygulaması: ekranlar, özel dosyalar ve mobilde yapılamayanlar
+
+**Bağlam:** D-409 köprüyü kurdu; bu adım `team/` Expo uygulamasının ekranlarını ve köprünün
+eksik kalan kapılarını tamamlıyor.
+
+**Karar:**
+- **Yapı:** sekmeler Genel Bakış · İşlerim · Sayılar · Duyurular · Hesap; diğer her modül
+  "Tüm işler" menüsünden açılır ve yalnızca `team.me`'nin `panels`/`can` alanlarının izin
+  verdiği girişler gösterilir. Yetkiyi yine sunucu verir; menü yalnızca kolaylıktır.
+- **Özel dosyalar:** `GET /api/mobile/v1/team/files/<tür>/<id>` panelin kendi dosya
+  route'larını taşıyıcı oturumla çalıştırır: `contributor-document`, `licence`, `media`,
+  `illustration`, `issue-page/<sayfa>/<medya>` ve iki yönetici dökümü (`export/audit.csv`,
+  `export/team-memberships.json`). Uygulama dosyayı önbelleğe indirip sistemin paylaşım
+  ekranına verir; kalıcı saklamaz.
+- **Sayfa görselleri:** panel bunları route handler ile alır (D-240); `POST
+  /api/mobile/v1/team/issue-pages/<sayı>` aynı handler'ı taşıyıcı oturumla çalıştırır.
+- **Rehber:** `team/views/guide` panel rehberlerini (D-384) kişinin açabildiği görevlere
+  göre döndürür.
+- **Telefonda görsel tuval yok:** sayı sayfalarının blok düzeni ve tıklanabilir alanlar
+  (hotspot) uygulamada ham JSON olarak düzenlenir; panel ikisini de kendi şemasıyla
+  doğrular. Görsel sürükle-bırak düzenleyici yalnız web'de.
+- **Bildirim bağlantıları:** Team push'larında izinli panel yollarına `/editor/mail`,
+  `/editor/media` ve `/admin/mail` eklendi; uygulama bunları kendi ekranına çevirir.
+
+**Doğrulama:** `tests/integration/team-api.test.ts` (16 test), `team/` için jest (9 test),
+`tsc --noEmit` ve `expo lint`.

@@ -397,6 +397,24 @@ bunlardan birine ihtiyaç duyarsa listeden yalnızca o çıkarılır (D-101).
 
 ---
 
+## PostScript Team uygulaması (D-409, D-410)
+
+Ekip panelinin iOS/Android uygulaması repo kökündeki `team/` klasöründe (Expo). Okur
+uygulamasından (`mobile/`) ayrı paket kimliği (`com.postscriptmag.team`), EAS projesi
+(`@elifyarenn/postscript-team`), güncelleme kanalları (`team-*`), oturum anahtarı ve push
+token'ı vardır. Sunucu tarafı:
+
+- `/api/mobile/v1/team/views/<ad>` — her panel sayfasının okuma verisi, aynı guard ile.
+- `/api/mobile/v1/team/actions/<alan>.<işlem>` — panelin kendi server action'ı, taşıyıcı
+  oturumla (izinli liste: `src/lib/team-actions.ts`).
+- `/api/mobile/v1/team/files/...` ve `/api/mobile/v1/team/issue-pages/<id>` — özel dosyalar
+  ve sayfa görseli yükleme.
+- Push: `push_devices.app` ile ayrılır; Team tercihleri ve gelen kutusu `?app=team`.
+
+```
+cd team && npm ci && npx tsc --noEmit && npx expo lint && npx jest
+```
+
 ## Mimari
 
 **Mobil uygulama (D-406):** depo kökündeki `mobile/` (Expo). Panelle yalnızca

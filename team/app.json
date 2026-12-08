@@ -1,0 +1,77 @@
+{
+  "expo": {
+    "name": "PostScript Team",
+    "slug": "postscript-team",
+    "version": "1.0.0",
+    "scheme": "postscript-team",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#DED2C7",
+    "ios": {
+      "bundleIdentifier": "com.postscriptmag.team",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Çizim ve medya yüklemek için fotoğraflarınıza erişilir.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.postscriptmag.team",
+      "adaptiveIcon": {
+        "backgroundColor": "#360B13",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-image",
+      "expo-font",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/wordmark.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#360B13"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#6D1E2E"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Çizim ve medya yüklemek için fotoğraflarınıza erişilir.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      "expo-sharing"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "43d7a7ae-04e4-4e8b-bdd6-8fe74e6d2483"
+      }
+    },
+    "owner": "elifyarenn",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/43d7a7ae-04e4-4e8b-bdd6-8fe74e6d2483"
+    }
+  }
+}

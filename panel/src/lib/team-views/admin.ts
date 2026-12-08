@@ -1,8 +1,9 @@
 /** The admin panel's pages as data (D-409); each mirrors the page named in its comment. */
 import "server-only";
-import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
-import { roleEnum, users, type Role, type User } from "@/db/schema";
+import { alias } from "drizzle-orm/pg-core";
+import { kvkkVersions, roleChanges, roleEnum, users, type Role, type User } from "@/db/schema";
 import { USER_SEGMENTS, type UserSegment } from "@/lib/user-segments";
 import { calculateAge } from "@/lib/age";
 import { AgreementRenderError } from "@/lib/agreement/render";
@@ -24,7 +25,8 @@ import { listEditorAreasWithHolders, listEditorCategories } from "@/services/edi
 import { getApplicationProcess, listApplicationsByStatus } from "@/services/writer-applications";
 import { listIllustrationsForReview } from "@/services/illustrations";
 import { queryAuditLog } from "@/services/audit-query";
-import { getSiteSettings, SETTING_LABELS, SITE_SETTING_KEYS } from "@/services/site-settings";
+import { getSiteSettings, PLACEHOLDER_BY_KEY, SETTING_LABELS, SITE_SETTING_KEYS } from "@/services/site-settings";
+import { ELIGIBILITY_RULES } from "@/lib/writer-eligibility";
 import { listAllAnnouncements, readReport } from "@/services/announcements";
 import { findIssue, listIssueArticles, listIssues } from "@/services/issues";
 import { listMedia } from "@/services/media";
@@ -34,6 +36,11 @@ import { listIssuePages } from "@/services/issue-pages";
 import { listArticles } from "@/services/articles";
 import { listQuizzes } from "@/services/issue-quizzes";
 import { listLicenceAcceptances } from "@/services/licence-acceptances";
+import { licenceCommercialUse, listLicenceScopeOptions } from "@/services/contributor-documents";
+import { readAgreementTemplate, templateHash, TEMPLATE_FILE } from "@/lib/agreement/template";
+import { extractPlaceholders } from "@/lib/agreement/render";
+import { countPendingVerifications, listForCountersign } from "@/services/signed-contracts";
+import { designKeyOf } from "@/lib/issue-design/manifest";
 import { listSignedContracts } from "@/services/signed-contracts";
 import { listUnlicensedFormerWriterWorks } from "@/services/unlicensed-works";
 import { listAwaitingUploads, listContributorDocuments, viewContributorDocument } from "@/services/contributor-documents";
@@ -163,8 +170,24 @@ export const adminUser: TeamView = async (c) => {
       };
     }
   }
+  const changer = alias(users, "changer");
+  const roleHistory = await db
+    .select({
+      id: roleChanges.id,
+      oldRole: roleChanges.oldRole,
+      newRole: roleChanges.newRole,
+      note: roleChanges.note,
+      createdAt: roleChanges.createdAt,
+      changedByName: changer.displayName,
+    })
+    .from(roleChanges)
+    .leftJoin(changer, eq(roleChanges.changedBy, changer.id))
+    .where(eq(roleChanges.userId, id))
+    .orderBy(desc(roleChanges.createdAt));
   return {
     user: safeUser(target),
+    roleHistory,
+    eligibilityRules: ELIGIBILITY_RULES,
     twoFactorEnabled: target.totpEnabledAt !== null,
     age: target.birthDate ? calculateAge(target.birthDate) : null,
     hybrid: target.role === "editor" && target.writerStatus !== null,
@@ -227,10 +250,27 @@ export const adminAudit: TeamView = async (c) => {
 /** /admin/settings — the künye and contract placeholders. */
 export const adminSettings: TeamView = async (c) => {
   panel(c, "admin");
-  const settings = await getSiteSettings();
+  const [settings, kvkk] = await Promise.all([
+    getSiteSettings(),
+    db
+      .select({ version: kvkkVersions.version, title: kvkkVersions.title, publishedAt: kvkkVersions.publishedAt, isCurrent: kvkkVersions.isCurrent })
+      .from(kvkkVersions)
+      .orderBy(desc(kvkkVersions.version))
+      .limit(20),
+  ]);
+  // Same sample render as the web page: proves the values can fill a contract
+  let renderCheck: { ok: true } | { ok: false; reason: string };
+  try {
+    await renderAgreementForWriter({ displayName: "Örnek Yazar", birthDate: "1990-01-01", email: "ornek@postscriptmag.com", penName: null } as never);
+    renderCheck = { ok: true };
+  } catch (error) {
+    renderCheck = { ok: false, reason: error instanceof AgreementRenderError ? error.message : "Sözleşme render edilemedi." };
+  }
   return {
     settings,
-    fields: SITE_SETTING_KEYS.map((key) => ({ key, label: SETTING_LABELS[key] })),
+    fields: SITE_SETTING_KEYS.map((key) => ({ key, label: SETTING_LABELS[key], hint: PLACEHOLDER_BY_KEY[key] ?? null })),
+    kvkkVersions: kvkk,
+    renderCheck,
   };
 };
 
@@ -273,10 +313,12 @@ export const issuePagesAdmin: TeamView = async (c) => {
     listMedia(actor, 200),
     listArticles(actor, { issueId: issue.id, limit: 200 }).then((list) => list.items),
     listAllWriterAreasWithQuota(),
-    pendingSnapshot(issue.id),
+    // Undoing is offered on the admins' working issue only (D-342)
+    issue.adminOnly ? pendingSnapshot(issue.id) : Promise.resolve(null),
   ]);
   return {
-    issue: { id: issue.id, number: issue.number, title: issue.title, status: issue.status },
+    issue: { id: issue.id, number: issue.number, title: issue.title, status: issue.status, adminOnly: issue.adminOnly },
+    hasDesignPages: pages.some((page) => designKeyOf(page.label) !== null),
     canImportDesign: mayImportDesign(issue),
     snapshot,
     pages,
@@ -300,7 +342,7 @@ export const issueQuizzesAdmin: TeamView = async (c) => {
 export const agreementsAdmin: TeamView = async (c) => {
   const user = panel(c, "admin");
   const actor = { ...user };
-  const [versions, report, signed, licences, unlicensed, documents, settings] = await Promise.all([
+  const [versions, report, signed, licences, unlicensed, documents, settings, licenceScopes, commercialUse] = await Promise.all([
     listAgreementVersions(actor),
     acceptanceReport(actor),
     listSignedContracts(actor),
@@ -308,15 +350,29 @@ export const agreementsAdmin: TeamView = async (c) => {
     listUnlicensedFormerWriterWorks(actor),
     listContributorDocuments(actor),
     getSiteSettings(),
+    listLicenceScopeOptions(actor),
+    licenceCommercialUse(),
   ]);
-  return { versions, report, signed, licences, unlicensed, documents, settings };
+  const hash = templateHash();
+  const template = {
+    file: TEMPLATE_FILE,
+    hash,
+    placeholders: extractPlaceholders(readAgreementTemplate()),
+    alreadyVersioned: versions.some((version) => version.bodyHash === hash),
+  };
+  return { versions, report, signed, licences, unlicensed, documents, settings, licenceScopes, commercialUse, template };
 };
 
 /** /admin/agreements/imza — prepared documents waiting for their signed copy. */
 export const awaitingUploadsAdmin: TeamView = async (c) => {
   const user = panel(c, "admin");
   const former = param(c, "former") === "1";
-  return { former, items: await listAwaitingUploads({ ...user }, { former }) };
+  const [items, countersign, pendingVerifications] = await Promise.all([
+    listAwaitingUploads({ ...user }, { former }),
+    listForCountersign({ ...user }, { includeFormer: true }),
+    countPendingVerifications({ ...user }),
+  ]);
+  return { former, items, countersign, pendingVerifications };
 };
 
 /** /admin/agreements/documents/[id] */
@@ -357,7 +413,10 @@ export const communityAdmin: TeamView = async (c) => {
         activity,
         bannedWords: words.length,
         communities: communities.length,
+        openCommunities: communities.filter((community) => !community.archived).length,
         openReports: reports.length,
+        overdueReports: reports.filter((report) => report.overdue).length,
+        firstOpenReports: reports.slice(0, 5),
         unreadAnon: anon,
       };
     }
