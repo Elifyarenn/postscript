@@ -19,6 +19,7 @@ import { BodoniModa_600SemiBold, BodoniModa_700Bold } from "@expo-google-fonts/b
 import { CormorantGaramond_400Regular_Italic } from "@expo-google-fonts/cormorant-garamond";
 import { isApiError } from "@/api/client";
 import { SessionProvider, useSession } from "@/lib/session";
+import { ScreenGate } from "@/components/screen-gate";
 import { listenForPushTaps, syncPushRegistration } from "@/lib/push";
 import { colors, fonts } from "@/theme";
 
@@ -122,6 +123,7 @@ function AppStack({ fontsReady }: { fontsReady: boolean }) {
 
   return (
     <Stack
+      screenLayout={({ route, children }) => <ScreenGate routeName={route.name}>{children}</ScreenGate>}
       screenOptions={{
         headerStyle: { backgroundColor: colors.night },
         headerTintColor: colors.onAccent,
