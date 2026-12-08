@@ -50,3 +50,6 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
+
+// A screen that throws shows its error instead of closing the app
+export { CrashScreen as ErrorBoundary } from "@/components/crash-screen";

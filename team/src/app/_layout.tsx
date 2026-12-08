@@ -5,7 +5,7 @@
  * explanation. Every screen still gets its own answer from the server.
  */
 import { useEffect } from "react";
-import { AppState, Platform } from "react-native";
+import { Alert, AppState, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Stack, router, useSegments } from "expo-router";
@@ -21,6 +21,20 @@ import { isApiError } from "@/api/client";
 import { SessionProvider, useSession } from "@/lib/session";
 import { listenForPushTaps, syncPushRegistration } from "@/lib/push";
 import { colors, fonts } from "@/theme";
+
+// A release build closes the app on any uncaught error, even one thrown by a
+// button. Outside development the error is shown instead and the app stays
+// open; render errors are caught earlier by the layouts' ErrorBoundary.
+if (!__DEV__) {
+  const fallback = ErrorUtils.getGlobalHandler();
+  ErrorUtils.setGlobalHandler((error: unknown, isFatal?: boolean) => {
+    try {
+      Alert.alert("Beklenmeyen hata", error instanceof Error ? error.message : String(error));
+    } catch {
+      fallback(error, isFatal);
+    }
+  });
+}
 
 void SplashScreen.preventAutoHideAsync();
 void SystemUI.setBackgroundColorAsync(colors.paper);
@@ -125,3 +139,6 @@ function AppStack({ fontsReady }: { fontsReady: boolean }) {
 }
 
 export const unstable_settings = { initialRouteName: "(tabs)" };
+
+// A screen that throws shows its error instead of closing the app
+export { CrashScreen as ErrorBoundary } from "@/components/crash-screen";
