@@ -23,7 +23,7 @@ export default function SettingsScreen() {
               <LinkRow label="Profil" hint="Fotoğraflar, biyografi, ilgi alanları" onPress={() => router.push("/settings/profile")} />
               <LinkRow
                 label="Kullanıcı adı"
-                hint={me.settings.username ? `@${me.settings.username}` : "Henüz seçilmedi"}
+                hint={me.settings.username ? `${me.settings.username}` : "Henüz seçilmedi"}
                 onPress={() => router.push("/auth/username")}
               />
               <LinkRow label="Gizlilik ve mesajlar" hint={`Mesaj gönderebilecekler: ${DM_LABEL[me.settings.dmPolicy]}`} onPress={() => router.push("/settings/privacy")} />

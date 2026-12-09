@@ -128,14 +128,14 @@ function ConversationRow({ item }: { item: ConversationSummary }) {
       disabled={!name}
       onPress={() => name && go(`/messages/${name}`)}
       accessibilityRole="button"
-      accessibilityLabel={`${name ? `@${name}` : "Silinmiş hesap"} ile konuşma${unread ? `, ${item.unread} okunmamış` : ""}`}
+      accessibilityLabel={`${name ? `${name}` : "Silinmiş hesap"} ile konuşma${unread ? `, ${item.unread} okunmamış` : ""}`}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
     >
       <Avatar username={name} url={item.other.avatarUrl} size={44} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={styles.head}>
           <Text style={[styles.name, unread && { fontFamily: fonts.bodyBold }]} numberOfLines={1}>
-            {name ? `@${name}` : "Silinmiş hesap"}
+            {name ? `${name}` : "Silinmiş hesap"}
           </Text>
           <RoleBadge role={item.other.role} isMainEditor={item.other.isMainEditor} />
           <Text style={styles.time} accessibilityLabel={fullDate(item.lastMessage.createdAt)}>

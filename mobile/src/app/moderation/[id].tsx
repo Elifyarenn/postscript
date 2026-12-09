@@ -90,8 +90,8 @@ export default function ReportDetail() {
       ) : null}
       <Card>
         <Caps>Kişiler</Caps>
-        <Body>İçerik sahibi: {report.ownerUsername ? `@${report.ownerUsername}` : "—"}</Body>
-        <Body>Bildiren: {report.reporterUsername ? `@${report.reporterUsername}` : "—"}</Body>
+        <Body>İçerik sahibi: {report.ownerUsername ? `${report.ownerUsername}` : "—"}</Body>
+        <Body>Bildiren: {report.reporterUsername ? `${report.reporterUsername}` : "—"}</Body>
         {report.ownerUsername ? <Button compact variant="ghost" label="İçerik sahibinin profili" onPress={() => go(`/u/${report.ownerUsername}`)} /> : null}
       </Card>
       {report.status === "open" ? (

@@ -16089,3 +16089,53 @@ ayrımı, planla/düzenle/iptal/bir kez gönder, yetki, geçmiş zaman, şablon 
 sayı bildirimi bir kez, konu son günü yalnızca konusu olmayana); etkilenen 19
 entegrasyon dosyası (251 test) geçti. Mobil `groupNotifications` birim testi.
 
+## D-412 — PostScript uygulaması: son sayı bannerı, sabit gönderi butonu, genel arama, Sayı 1–2 web okuyucuda
+
+**İstek (ürün sahibi, 2026-12-09):** topluluk ekranının üstünde son sayının kapağı ve
+okuyucu bağlantısı; ana ekranların köşesinde sabit gönderi butonu; oyunlar mobilde
+oynanabilir; profillerde @ yok (yalnızca gönderide etiketlerken); "Dergi Yazıları" →
+"Yazılar"; yazı başlığı, kullanıcı adı ve gönderilerde genel arama; açılış ekranında logo
+kontrastı; DM'de ters yazı. Sayı 1–2 mevcut web okuyucusuyla uygulama içinde (WebView),
+dış tarayıcı, kalıcı indirme ve çevrimdışı okuma yok; Sayı 3 ve sonrası native okuyucu ve
+çevrimdışı altyapıyla; tüm sayılar tek arşivde.
+
+**Karar:**
+- **Banner** (`LatestIssueBanner`): sayı listesinden yayımlanmış en yüksek numaralı sayı;
+  kapak (D-400), "Sayı N · başlık", tema, dokununca `/reader/N`. Topluluk sekmesinin
+  üstünde, oturumsuz tanıtımda da. Yeni sayı listeye girince kendiliğinden değişir.
+- **Gönderi butonu:** mevcut `ComposeButton` Topluluk (iki bölümde de), Keşfet (her
+  bölümde), Dergi ve Profil sekmelerinde sabit; Mesajlar'da yok (kendi yeni mesaj akışı).
+  Oturumsuz basışta giriş istenir (değişmedi).
+- **@:** kullanıcı adları profil başlığında, kartlarda, mesaj listesinde ve
+  erişilebilirlik etiketlerinde @'siz. Gönderi metnindeki etiketleme (`@ad` yazımı,
+  vurgulama, bahsetme bildirimi) aynen. Sunucudaki bildirim başlıkları değişmedi.
+- **Sekme adı:** profil ve kategori topluluklarında "Yazılar" (D-405'teki sekme).
+- **Genel arama:** `GET /api/mobile/v1/search?q=` (2–40 karakter): yayımlanmış yazı
+  başlıkları (mevcut `listRecentArticles` sorgusu), kişiler (`searchMembers`) ve
+  gönderiler (yeni `searchPosts`: metinde geçen, silinmemiş, engellenenler hariç,
+  `hydrate` ile görünürlük kuralları). Kişi ve gönderi sonuçları yalnızca topluluğu
+  kullanabilen üyeye; misafir yalnızca yazıları görür. Uygulamada başlıktaki arama
+  düğmesi (zil ile birlikte, misafire de) `/search` ekranını açar; yazarken 350 ms bekler.
+- **Açılış ekranı:** koyu zeminde koyu bordo logo yerine aynı logonun açık renkli kopyası
+  (`assets/wordmark-light.png`, logonun alfa kanalından üretildi; biçim aynı). Yeni
+  native derleme gerektirir (OTA ile gelmez).
+- **DM ters yazı:** konuşma listesi artık `inverted` değil; eskiden yeniye sıralanır ve
+  okur en alttaysa yeni mesajda alta kayar. Android'de `inverted` listenin ve elle
+  çevrilmiş boş durumun yazıyı ters göstermesi böylece ortadan kalktı.
+- **Sayı 1–2:** `WEB_READER_ISSUES = [1, 2]` (`lib/web-issues.ts`). Okuyucu bu sayılarda
+  `InAppWeb` açar: `/magazine/issues/N/oku` (sayfa bağı `?s=` ile), `incognito`, önbelleksiz;
+  yalnızca o sayının okuyucusu, oyun sayfası ve yükledikleri (`/_next`, `/api`) açılır;
+  PDF/indirme adresleri ve dış adresler reddedilir, site içi bir yazı/profil bağı
+  uygulamanın kendi ekranını açar; dış tarayıcıya hiçbir yol yok. İndirme düğmesi bu
+  sayılarda görünmez, `downloadIssue` reddeder, telefonda kalmış eski 1–2 kopyaları
+  indirilenler listelenirken silinir. Sayı 3+ için native okuyucu ve çevrimdışı indirme
+  değişmedi; arşiv ve sayı sayfaları tek liste.
+- **Oyunlar:** Sayı 1–2'nin testi ve malikâne oyunu web okuyucunun sayfasında oynanır.
+  Native okuyucudaki Oyun bloğu artık "Web'de aç" (dış tarayıcı) yerine uygulama içinde
+  `/game/N` açar (`/oyun?sayi=N`, aynı WebView kuralları).
+
+**KVKK:** yeni kişisel veri yok (arama sorgusu saklanmaz). **Migration:** yok.
+
+**Doğrulama:** `tests/integration/mobile-search.test.ts` (misafire topluluk sonucu yok,
+üyeye gönderi ve kişi); mobil `web-issues` birim testi (hangi sayı web'de, WebView'ın
+açabildiği adresler, indirme ve dış adres reddi); mobil ve Team `tsc`, `expo lint`, jest.

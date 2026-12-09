@@ -56,7 +56,7 @@ export function MemberProfile({ username, embedded }: Props) {
   if (profileQuery.isError) {
     return (
       <>
-        <Stack.Screen options={{ title: `@${username}` }} />
+        <Stack.Screen options={{ title: `${username}` }} />
         <ErrorState error={profileQuery.error} onRetry={() => void profileQuery.refetch()} />
       </>
     );
@@ -86,7 +86,7 @@ export function MemberProfile({ username, embedded }: Props) {
             label: "Engelle",
             destructive: true,
             onPress: () =>
-              Alert.alert(`@${profile.username} engellensin mi?`, "Birbirinizin gönderilerini göremez, mesajlaşamazsınız. Takipler kaldırılır.", [
+              Alert.alert(`${profile.username} engellensin mi?`, "Birbirinizin gönderilerini göremez, mesajlaşamazsınız. Takipler kaldırılır.", [
                 { text: "Vazgeç", style: "cancel" },
                 { text: "Engelle", style: "destructive", onPress: () => void setBlocked(true) },
               ]),
@@ -100,7 +100,7 @@ export function MemberProfile({ username, embedded }: Props) {
   const tabs: { value: Tab; label: string }[] = [
     { value: "posts", label: "Gönderiler" },
     { value: "replies", label: "Yanıtlar" },
-    ...(showArticles ? [{ value: "articles" as Tab, label: "Dergi Yazıları" }] : []),
+    ...(showArticles ? [{ value: "articles" as Tab, label: "Yazılar" }] : []),
     ...(profile.isSelf ? [{ value: "favorites" as Tab, label: "Beğeniler" }] : []),
     // The bio is in the header already; on one's own tab "Hakkında" adds nothing
     ...(embedded ? [] : [{ value: "about" as Tab, label: "Hakkında" }]),
@@ -115,7 +115,7 @@ export function MemberProfile({ username, embedded }: Props) {
           <Avatar username={profile.username} url={profile.avatarUrl} size={72} />
         </View>
         <View style={styles.nameRow}>
-          <Text style={type.title}>@{profile.username}</Text>
+          <Text style={type.title}>{profile.username}</Text>
           <RoleBadge role={profile.role} isMainEditor={profile.isMainEditor} />
         </View>
         {profile.followsViewer && !profile.isSelf ? <Text style={styles.followsYou}>Sizi takip ediyor</Text> : null}
@@ -161,7 +161,7 @@ export function MemberProfile({ username, embedded }: Props) {
   const screenOptions = embedded ? null : (
     <Stack.Screen
       options={{
-        title: `@${profile.username}`,
+        title: `${profile.username}`,
         headerRight: () => <IconButton label="Profil işlemleri" icon={<MoreHorizontal color={colors.onAccent} size={22} />} onPress={() => setMenu(true)} />,
       }}
     />

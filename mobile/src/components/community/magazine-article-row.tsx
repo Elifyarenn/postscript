@@ -1,6 +1,6 @@
 /**
  * One magazine article in a community place: a profile's or a category
- * community's "Dergi Yazıları" tab (D-405). Opens the article in the app.
+ * community's "Yazılar" tab (D-405). Opens the article in the app.
  */
 import { Pressable, StyleSheet, Text } from "react-native";
 import { router } from "expo-router";

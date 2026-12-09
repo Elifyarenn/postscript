@@ -5,6 +5,7 @@
  * complete. Magazine pages are public, so nothing here is member data and a
  * sign-out leaves the downloads in place.
  */
+import { readsOnWeb } from "@/lib/web-issues";
 import { Directory, File, Paths } from "expo-file-system";
 import type { ReaderPayload } from "@/api/magazine-types";
 import { imageSource } from "@/api/client";
@@ -78,6 +79,7 @@ export async function downloadIssue(
   onProgress: (progress: DownloadProgress) => void,
   signal?: AbortSignal,
 ): Promise<IssueManifest> {
+  if (readsOnWeb(payload.issue.number)) throw new DownloadError("failed", "Bu sayı yalnızca çevrimiçi okunabilir.");
   const urls = collectPictures(payload);
   let available: number | null = null;
   try {
@@ -146,6 +148,11 @@ export async function listDownloads(): Promise<IssueManifest[]> {
     if (!(entry instanceof Directory)) continue;
     const issue = Number(entry.name);
     if (!Number.isInteger(issue)) continue;
+    // A copy of issue 1 or 2 from before D-412 is removed: those issues are never kept offline
+    if (readsOnWeb(issue)) {
+      safeDelete(entry);
+      continue;
+    }
     const manifest = await readManifest(issue);
     // A folder without a manifest is unfinished (or still downloading): not listed
     if (manifest) manifests.push(manifest);

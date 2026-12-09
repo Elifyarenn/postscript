@@ -59,17 +59,17 @@ function PostCardInner({ post, linked = true, onRemoved }: Props) {
       {post.repostedBy ? (
         <View style={styles.context}>
           <Repeat2 size={14} color={colors.muted} />
-          <Text style={styles.contextText}>@{post.repostedBy.username} yeniden paylaştı</Text>
+          <Text style={styles.contextText}>{post.repostedBy.username} yeniden paylaştı</Text>
         </View>
       ) : null}
       <View style={styles.row}>
-        <Pressable onPress={() => go(`/u/${post.author.username}`)} accessibilityRole="link" accessibilityLabel={`@${post.author.username} profili`} hitSlop={4}>
+        <Pressable onPress={() => go(`/u/${post.author.username}`)} accessibilityRole="link" accessibilityLabel={`${post.author.username} profili`} hitSlop={4}>
           <Avatar username={post.author.username} url={post.author.avatarUrl} size={control.avatar} />
         </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
           <View style={styles.head}>
             <Text style={styles.handle} numberOfLines={1} onPress={() => go(`/u/${post.author.username}`)}>
-              @{post.author.username}
+              {post.author.username}
             </Text>
             <RoleBadge role={post.author.role} isMainEditor={post.author.isMainEditor} />
             <Text style={styles.time} numberOfLines={1} accessibilityLabel={fullDate(post.createdAt)}>
@@ -78,7 +78,7 @@ function PostCardInner({ post, linked = true, onRemoved }: Props) {
           </View>
           {post.replyTo ? (
             <Text style={styles.contextText} onPress={() => go(`/post/${post.replyTo!.id}`)}>
-              {post.replyTo.author ? `@${post.replyTo.author.username} kullanıcısına yanıt` : "Artık görünmeyen bir gönderiye yanıt"}
+              {post.replyTo.author ? `${post.replyTo.author.username} kullanıcısına yanıt` : "Artık görünmeyen bir gönderiye yanıt"}
             </Text>
           ) : null}
           {post.community ? (

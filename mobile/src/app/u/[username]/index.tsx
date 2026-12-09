@@ -12,7 +12,7 @@ export default function ProfileScreen() {
   if (!signedIn) {
     return (
       <>
-        <Stack.Screen options={{ title: `@${username}` }} />
+        <Stack.Screen options={{ title: `${username}` }} />
         <SignInGate title="Üye profilleri üyelere açık" body="Bu profili görmek için giriş yapın." returnTo={`/u/${username}`} />
       </>
     );

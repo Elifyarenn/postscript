@@ -176,7 +176,7 @@ function Explore() {
           refreshControl={refresh}
         />
       )}
-      {section === "posts" ? <ComposeButton /> : null}
+      <ComposeButton />
     </View>
   );
 }

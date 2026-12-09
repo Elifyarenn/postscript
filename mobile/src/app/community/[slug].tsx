@@ -2,7 +2,7 @@
  * A community (B3): its description, membership and posts. Non-members read
  * but the composer appears only for members, as the service decides; an
  * archived community says it is closed instead of showing an empty list.
- * A category's community also has a "Dergi Yazıları" tab (D-405).
+ * A category's community also has a "Yazılar" tab (D-405).
  */
 import { useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
@@ -82,7 +82,7 @@ export default function CommunityScreen() {
           onChange={setSection}
           options={[
             { value: "posts", label: "Gönderiler" },
-            { value: "articles", label: "Dergi Yazıları" },
+            { value: "articles", label: "Yazılar" },
           ]}
         />
       ) : null}

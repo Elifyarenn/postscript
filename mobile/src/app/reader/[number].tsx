@@ -43,6 +43,8 @@ import { Sheet } from "@/components/magazine/sheet";
 import { TextPage } from "@/components/magazine/text-page";
 import { ZoomablePages } from "@/components/magazine/zoomable-pages";
 import { webUrlFor } from "@/lib/links";
+import { readsOnWeb } from "@/lib/web-issues";
+import { InAppWeb } from "@/components/magazine/in-app-web";
 import { getJson, keys, setJson } from "@/lib/storage";
 import { colors, fonts, hitSize, radius, space, type } from "@/theme";
 
@@ -52,6 +54,14 @@ export default function ReaderScreen() {
   const params = useLocalSearchParams<{ number: string; s?: string }>();
   const issueNumber = Number(params.number);
   const requested = typeof params.s === "string" && UUID.test(params.s) ? params.s : null;
+  // Issues 1 and 2: the web reader inside the app, nothing kept offline (D-412)
+  if (readsOnWeb(issueNumber)) {
+    return <InAppWeb path={`/magazine/issues/${issueNumber}/oku${requested ? `?s=${requested}` : ""}`} issue={issueNumber} title={`Sayı ${issueNumber}`} />;
+  }
+  return <NativeReader issueNumber={issueNumber} requested={requested} />;
+}
+
+function NativeReader({ issueNumber, requested }: { issueNumber: number; requested: string | null }) {
   const reader = useReader(issueNumber);
 
   if (!Number.isInteger(issueNumber) || issueNumber < 1) {

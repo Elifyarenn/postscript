@@ -7,12 +7,10 @@ import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { imageSource } from "@/api/client";
 import type { PageBlock, Quiz, ReaderPageData } from "@/api/magazine-types";
 import { Button } from "@/components/ui";
 import { htmlToBlocks } from "@/lib/html-text";
-import { webUrlFor } from "@/lib/links";
 import { colors, fonts, hitSize, radius, space, type } from "@/theme";
 import { openMagazineLink } from "./actions";
 import { pageLabel, sizedPicture } from "./reader-logic";
@@ -165,12 +163,8 @@ function BlockView({
       return (
         <View style={styles.card}>
           <Text style={type.heading}>Oyun</Text>
-          <Text style={type.body}>Bu sayfadaki oyun şimdilik web okuyucusunda oynanabiliyor.</Text>
-          {/* Straight to the browser: the app's link handling would bring this address back here */}
-          <Button
-            label="Web'de aç"
-            variant="secondary"
-            onPress={() => void WebBrowser.openBrowserAsync(webUrlFor({ kind: "reader", id: String(issueNumber), page: page.id })).catch(() => {})} />
+          <Text style={type.body}>Bu sayfadaki oyunu uygulamanın içinde oynayabilirsin.</Text>
+          <Button label="Oyunu oyna" onPress={() => router.push(`/game/${issueNumber}`)} />
         </View>
       );
     default:

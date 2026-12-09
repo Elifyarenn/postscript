@@ -6,7 +6,7 @@ import { imageSource } from "@/api/client";
 import type { ArticleCard, IssueCard } from "@/api/magazine-types";
 import { dayDate, fullDate } from "@/lib/time";
 import { colors, fonts, hitSize, radius, space, type } from "@/theme";
-import { coverPath } from "./queries";
+import { coverPath, useIssues } from "./queries";
 
 export function ArticleRow({ article }: { article: ArticleCard }) {
   const meta = [article.authorName, dayDate(article.publishedAt)].filter(Boolean).join(" · ");
@@ -183,4 +183,47 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sectionAction: { minHeight: hitSize, justifyContent: "center", paddingLeft: space.sm },
   sectionActionText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.accent },
+});
+
+/**
+ * The newest issue's cover and a way into its reader, above the community
+ * screens (D-412). Follows the issue list, so a new issue replaces it by itself.
+ */
+export function LatestIssueBanner() {
+  const issues = useIssues();
+  const latest =
+    issues.data?.value.filter((issue) => issue.publishedAt).reduce<IssueCard | null>((best, issue) => (!best || issue.number > best.number ? issue : best), null) ?? null;
+  if (!latest) return null;
+  const source = imageSource(coverPath(latest));
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Son sayı: Sayı ${latest.number}, ${latest.title}. Okumaya başla`}
+      onPress={() => router.push(`/reader/${latest.number}`)}
+      style={({ pressed }) => [bannerStyles.banner, pressed && { opacity: 0.9 }]}
+    >
+      {source ? <Image source={source} style={bannerStyles.cover} contentFit="cover" accessibilityIgnoresInvertColors /> : <View style={bannerStyles.cover} />}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={bannerStyles.kicker}>Son sayı</Text>
+        <Text style={bannerStyles.title} numberOfLines={2}>
+          Sayı {latest.number} · {latest.title}
+        </Text>
+        {latest.theme ? (
+          <Text style={bannerStyles.theme} numberOfLines={1}>
+            {latest.theme}
+          </Text>
+        ) : null}
+      </View>
+      <Text style={bannerStyles.cta}>Oku ›</Text>
+    </Pressable>
+  );
+}
+
+const bannerStyles = StyleSheet.create({
+  banner: { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.night, paddingHorizontal: space.lg, paddingVertical: space.sm },
+  cover: { width: 44, height: Math.round(44 * (3508 / 2480)), borderRadius: 3, backgroundColor: colors.strip },
+  kicker: { color: colors.paper, fontFamily: fonts.bodySemi, fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", opacity: 0.8 },
+  title: { color: colors.onAccent, fontFamily: fonts.display, fontSize: 16, lineHeight: 20 },
+  theme: { color: colors.paper, fontFamily: fonts.body, fontSize: 12, opacity: 0.8 },
+  cta: { color: colors.onAccent, fontFamily: fonts.bodySemi, fontSize: 14, paddingLeft: space.sm },
 });

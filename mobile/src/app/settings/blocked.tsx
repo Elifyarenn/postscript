@@ -48,18 +48,18 @@ function BlockedList() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm }}>
           <Avatar username={item.username} url={null} size={40} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fonts.bodySemi, fontSize: 16, color: colors.ink }}>@{item.username}</Text>
+            <Text style={{ fontFamily: fonts.bodySemi, fontSize: 16, color: colors.ink }}>{item.username}</Text>
             <Text style={{ fontFamily: fonts.body, fontSize: 13, color: colors.muted }}>{`${dayDate(item.blockedAt)} tarihinde engellendi`}</Text>
           </View>
           <Button
             compact
             variant="secondary"
             label="Engeli kaldır"
-            accessibilityLabel={`@${item.username} engelini kaldır`}
+            accessibilityLabel={`${item.username} engelini kaldır`}
             loading={unblock.isPending && unblock.variables === item.username}
             disabled={unblock.isPending}
             onPress={() =>
-              Alert.alert("Engeli kaldır", `@${item.username} yeniden size yazabilir ve profilinizi görebilir.`, [
+              Alert.alert("Engeli kaldır", `${item.username} yeniden size yazabilir ve profilinizi görebilir.`, [
                 { text: "Vazgeç", style: "cancel" },
                 { text: "Engeli kaldır", onPress: () => unblock.mutate(item.username) },
               ])

@@ -83,7 +83,7 @@ export default function ComposeScreen() {
           <View style={styles.parent} accessible accessibilityLabel={`Yanıtladığınız gönderi, @${parent.data.post.author.username}: ${parent.data.post.body}`}>
             <Avatar username={parent.data.post.author.username} url={parent.data.post.author.avatarUrl} size={32} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.parentHandle}>@{parent.data.post.author.username}</Text>
+              <Text style={styles.parentHandle}>{parent.data.post.author.username}</Text>
               <Body numberOfLines={4}>{parent.data.post.body}</Body>
             </View>
           </View>

@@ -1,8 +1,9 @@
 /**
  * A private conversation (E2). There is no live socket: the screen polls
  * every few seconds while it is on screen and stops when it is not. The list
- * is inverted, so a new message appears at the bottom without dragging a
- * reader who is scrolled back through history. Sending locks the button;
+ * runs oldest to newest and follows the bottom only while the reader is
+ * there, so a reader scrolled back through history is not dragged. It is not
+ * an `inverted` list: on Android that flips text, the empty state with it (D-412). Sending locks the button;
  * a failed message stays with a retry. Whether sending is allowed (DM policy,
  * blocks, bans, age) is the server's call, shown as it gives it.
  */
@@ -35,7 +36,7 @@ export default function ConversationScreen() {
   if (!signedIn) {
     return (
       <>
-        <Stack.Screen options={{ title: `@${username}` }} />
+        <Stack.Screen options={{ title: `${username}` }} />
         <SignInGate title="Mesajlar üyelere açık" body="Bu konuşmayı görmek için giriş yapın." returnTo={`/messages/${username}`} />
       </>
     );
@@ -67,12 +68,15 @@ function Conversation({ username }: { username: string }) {
 
   // Local ids for unsent messages; a counter keeps them unique without a clock
   const localSeq = useRef(0);
+  const listRef = useRef<FlatList<ReturnType<typeof chatRows>[number]>>(null);
+  // Starts at the bottom, where the newest message is
+  const atBottom = useRef(true);
 
   if (query.isPending) return <Loading />;
   if (query.isError) {
     return (
       <>
-        <Stack.Screen options={{ title: `@${username}` }} />
+        <Stack.Screen options={{ title: `${username}` }} />
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       </>
     );
@@ -119,7 +123,7 @@ function Conversation({ username }: { username: string }) {
           label: "Engelle",
           destructive: true,
           onPress: () =>
-            Alert.alert(`@${username} engellensin mi?`, "Birbirinize mesaj gönderemezsiniz.", [
+            Alert.alert(`${username} engellensin mi?`, "Birbirinize mesaj gönderemezsiniz.", [
               { text: "Vazgeç", style: "cancel" },
               { text: "Engelle", style: "destructive", onPress: () => void setBlocked(true) },
             ]),
@@ -163,6 +167,8 @@ function Conversation({ username }: { username: string }) {
     [...view.messages, ...local.filter((message) => !serverIds.has(message.id))],
     (iso) => dayDate(iso),
   );
+  // chatRows lists newest first; the screen reads top to bottom
+  const chronological = [...rows].reverse();
   const left = charactersLeft(draft.text, MAX_DIRECT_MESSAGE_LENGTH);
 
   return (
@@ -170,10 +176,10 @@ function Conversation({ username }: { username: string }) {
       <Stack.Screen
         options={{
           headerTitle: () => (
-            <Pressable onPress={() => go(`/u/${username}`)} accessibilityRole="link" accessibilityLabel={`@${username} profili`} style={styles.title}>
+            <Pressable onPress={() => go(`/u/${username}`)} accessibilityRole="link" accessibilityLabel={`${username} profili`} style={styles.title}>
               <Avatar username={view.other.username} url={view.other.avatarUrl} size={30} />
               <Text style={styles.titleText} numberOfLines={1}>
-                @{view.other.username}
+                {view.other.username}
               </Text>
             </Pressable>
           ),
@@ -182,13 +188,21 @@ function Conversation({ username }: { username: string }) {
       />
       <OfflineBanner stale />
       <FlatList
-        inverted
-        data={rows}
+        ref={listRef}
+        data={chronological}
         keyExtractor={(row) => row.key}
-        contentContainerStyle={{ padding: space.md, gap: space.xs, flexGrow: 1 }}
+        contentContainerStyle={{ padding: space.md, gap: space.xs, flexGrow: 1, justifyContent: "flex-end" }}
+        onScroll={(event) => {
+          const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+          atBottom.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 80;
+        }}
+        scrollEventThrottle={100}
+        onContentSizeChange={() => {
+          if (atBottom.current) listRef.current?.scrollToEnd({ animated: false });
+        }}
         ListEmptyComponent={
-          <View style={[styles.emptyWrap, { transform: [{ scaleY: -1 }] }]}>
-            <Text style={styles.emptyText}>@{view.other.username} ile henüz mesajınız yok.</Text>
+          <View style={styles.emptyWrap}>
+            <Text style={styles.emptyText}>{view.other.username} ile henüz mesajınız yok.</Text>
           </View>
         }
         renderItem={({ item }) =>

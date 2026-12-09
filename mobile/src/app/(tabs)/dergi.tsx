@@ -3,6 +3,7 @@
  * the published articles actually use, and the newest articles with search.
  * Readable without an account.
  */
+import { ComposeButton } from "@/components/community/compose-button";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Stack, router } from "expo-router";
@@ -208,6 +209,7 @@ export default function MagazineHome() {
           ) : undefined
         }
       />
+      <ComposeButton />
     </View>
   );
 }

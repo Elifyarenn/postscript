@@ -3,6 +3,7 @@
  * included, for reading without a connection. Shows progress, what it uses
  * on the phone, pictures it could not save, and a delete.
  */
+import { readsOnWeb } from "@/lib/web-issues";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Text, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,6 +15,12 @@ import { DownloadError, deleteDownload, downloadIssue, readManifest, type Downlo
 import { colors, space, type } from "@/theme";
 
 export function IssueDownload({ issue }: { issue: number }) {
+  // Issues read through the web reader are never downloaded (D-412)
+  if (readsOnWeb(issue)) return null;
+  return <IssueDownloadInner issue={issue} />;
+}
+
+function IssueDownloadInner({ issue }: { issue: number }) {
   const client = useQueryClient();
   const [manifest, setManifest] = useState<IssueManifest | null>(null);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);

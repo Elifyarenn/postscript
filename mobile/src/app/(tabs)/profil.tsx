@@ -6,6 +6,7 @@
  * settings and sign-out. Signed out, an invitation to sign in; the magazine
  * stays open.
  */
+import { ComposeButton } from "@/components/community/compose-button";
 import { useState } from "react";
 import { Alert, ScrollView, View } from "react-native";
 import { Stack, router } from "expo-router";
@@ -46,7 +47,7 @@ export default function ProfileTab() {
     <>
       <Stack.Screen
         options={{
-          headerTitle: me?.settings.username ? `@${me.settings.username}` : "Profil",
+          headerTitle: me?.settings.username ?? "Profil",
           headerRight: () =>
             signedIn ? (
               <View style={{ flexDirection: "row" }}>
@@ -68,6 +69,7 @@ export default function ProfileTab() {
       ) : (
         <NoUsername me={me} />
       )}
+      {signedIn && me?.settings.username ? <ComposeButton /> : null}
       <ActionSheet visible={menu} onClose={() => setMenu(false)} actions={actions} />
     </>
   );

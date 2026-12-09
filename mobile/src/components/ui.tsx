@@ -231,7 +231,7 @@ export function Avatar({ username, url, size = 40 }: { username: string | null; 
   return (
     <View
       accessible
-      accessibilityLabel={username ? `@${username} profil fotoğrafı` : "Profil fotoğrafı"}
+      accessibilityLabel={username ? `${username} profil fotoğrafı` : "Profil fotoğrafı"}
       style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.wine, overflow: "hidden", alignItems: "center", justifyContent: "center" }}
     >
       {source ? (

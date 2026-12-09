@@ -44,14 +44,14 @@ export function MemberRow({ member, right, onPress }: { member: MemberListItem; 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`@${member.username} profili`}
+      accessibilityLabel={`${member.username} profili`}
       onPress={onPress ?? (() => go(`/u/${member.username}`))}
       style={({ pressed }) => [styles.memberRow, pressed && { backgroundColor: colors.surface }]}
     >
       <Avatar username={member.username} url={member.avatarUrl} size={control.avatar} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.handle} numberOfLines={1}>
-          @{member.username}
+          {member.username}
         </Text>
         <View style={{ flexDirection: "row" }}>
           <RoleBadge role={member.role} isMainEditor={member.isMainEditor} />

@@ -49,8 +49,8 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/wordmark.png",
-          "imageWidth": 220,
+          "image": "./assets/wordmark-light.png",
+          "imageWidth": 260,
           "resizeMode": "contain",
           "backgroundColor": "#360B13"
         }

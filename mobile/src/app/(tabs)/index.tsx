@@ -13,6 +13,7 @@ import { BellButton, Wordmark } from "@/components/header-actions";
 import { Avatar, Body, Button, Caps, Title } from "@/components/ui";
 import { CommunitiesList } from "@/components/community/communities-list";
 import { ComposeButton } from "@/components/community/compose-button";
+import { LatestIssueBanner } from "@/components/magazine/cards";
 import { go, useFollow } from "@/components/community/hooks";
 import { PostList } from "@/components/community/post-list";
 import { Segmented, SignInGate } from "@/components/community/widgets";
@@ -43,6 +44,7 @@ export default function CommunityTab() {
 
   return (
     <View style={{ flex: 1 }}>
+      <LatestIssueBanner />
       <Segmented
         value={segment}
         onChange={setSegment}
@@ -52,7 +54,7 @@ export default function CommunityTab() {
         ]}
       />
       {segment === "feed" ? <Feed /> : <CommunitiesList />}
-      {segment === "feed" ? <ComposeButton /> : null}
+      <ComposeButton />
     </View>
   );
 }
@@ -118,13 +120,13 @@ function SuggestionCard({ member, following, onToggle }: { member: MemberListIte
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`@${member.username} profili`}
+      accessibilityLabel={`${member.username} profili`}
       onPress={() => go(`/u/${member.username}`)}
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}
     >
       <Avatar username={member.username} url={member.avatarUrl} size={52} />
       <Text style={styles.cardName} numberOfLines={1}>
-        @{member.username}
+        {member.username}
       </Text>
       <Button compact label={following ? "Takiptesin" : "Takip et"} variant={following ? "secondary" : "primary"} onPress={onToggle} style={{ alignSelf: "stretch" }} />
     </Pressable>
@@ -134,6 +136,7 @@ function SuggestionCard({ member, following, onToggle }: { member: MemberListIte
 function CommunityIntro() {
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1 }} style={{ backgroundColor: colors.paper }}>
+      <LatestIssueBanner />
       <View style={styles.introBand}>
         <Text style={styles.introKicker}>PostScript topluluğu</Text>
         <Text style={styles.introTitle}>Okuduklarını konuş, yazanlarla tanış.</Text>
