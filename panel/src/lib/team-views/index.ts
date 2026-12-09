@@ -34,6 +34,7 @@ export const TEAM_VIEWS: Record<string, TeamView> = {
   "editor.temporaryAreas": editor.editorTemporaryAreas,
   "editor.applications": editor.editorApplications,
   "editor.mail": editor.mailQueue,
+  "editor.announcements": editor.editorAnnouncements,
   "admin.overview": admin.adminOverview,
   "admin.notifications": admin.adminNotifications,
   "admin.users": admin.adminUsers,

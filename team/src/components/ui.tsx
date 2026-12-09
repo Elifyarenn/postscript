@@ -198,12 +198,18 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
+/**
+ * On a wide screen (iPad, landscape) a page keeps a readable column in the
+ * middle instead of stretching every line across the glass (D-413).
+ */
+export const readable: ViewStyle = { width: "100%", maxWidth: 760, alignSelf: "center" };
+
 /** A scrolling form/page body that stays clear of the keyboard. */
 export function Page({ children, contentStyle }: { children: ReactNode; contentStyle?: StyleProp<ViewStyle> }) {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.paper }}
-      contentContainerStyle={[{ padding: gutter, gap: space.lg, paddingBottom: space.xxl * 2 }, contentStyle]}
+      contentContainerStyle={[{ padding: gutter, gap: space.lg, paddingBottom: space.xxl * 2 }, readable, contentStyle]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets
@@ -235,7 +241,7 @@ export function Avatar({ username, url, size = 40 }: { username: string | null; 
       style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.wine, overflow: "hidden", alignItems: "center", justifyContent: "center" }}
     >
       {source ? (
-        <Image source={source} style={{ width: size, height: size }} contentFit="cover" transition={150} />
+        <Image source={source} style={{ width: size, height: size }} contentFit="cover" transition={150} accessible={false} />
       ) : (
         <Text style={{ color: colors.onAccent, fontFamily: fonts.display, fontSize: size * 0.45 }}>{initial}</Text>
       )}

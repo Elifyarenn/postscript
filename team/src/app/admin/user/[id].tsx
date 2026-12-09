@@ -4,6 +4,7 @@
  * application, role and status, ban, birth date, deletion, sessions, the
  * contributor documents and the data export.
  */
+import { openInApp } from "@/lib/browser";
 import { useState } from "react";
 import { Alert, Linking, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -418,7 +419,7 @@ function Details({ data }: { data: AdminUser }) {
           label="Profil"
           value={
             profilePath ? (
-              <Text style={[type.body, { color: colors.accent, textDecorationLine: "underline" }]} onPress={() => void Linking.openURL(`${SITE_ORIGIN}${profilePath}`)}>
+              <Text style={[type.body, { color: colors.accent, textDecorationLine: "underline" }]} accessibilityRole="link" onPress={() => void openInApp(`${SITE_ORIGIN}${profilePath}`)}>
                 {target.penName && target.penNameSlug ? target.penName : `@${target.username}`}
               </Text>
             ) : (

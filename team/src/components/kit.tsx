@@ -8,7 +8,7 @@ import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, t
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react-native";
 import { errorMessage } from "@/api/client";
-import { Body, Button, Card, Checkbox, ErrorState, Loading, Notice, OfflineBanner, TextField } from "@/components/ui";
+import { Body, Button, Card, Checkbox, ErrorState, Loading, Notice, OfflineBanner, TextField, readable } from "@/components/ui";
 import { ActionRefused, fieldErrorOf, useTeamAction, type ActionFields } from "@/lib/team";
 import { statusLabel } from "@/lib/labels";
 import { colors, fonts, gutter, hitSize, radius, space, type } from "@/theme";
@@ -34,7 +34,7 @@ export function ViewScreen<T>({
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
       <OfflineBanner stale />
       <ScrollView
-        contentContainerStyle={[{ padding: gutter, gap: space.lg, paddingBottom: space.xxl * 2 }, contentStyle]}
+        contentContainerStyle={[{ padding: gutter, gap: space.lg, paddingBottom: space.xxl * 2 }, readable, contentStyle]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.wine} />}

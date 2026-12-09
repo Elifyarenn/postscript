@@ -12,6 +12,8 @@ import { Body, Button, Notice, Page, TextField, Title } from "@/components/ui";
 import { fieldError, formError, useSubmit } from "@/components/account/form";
 import { setLoginChallenge } from "@/components/account/handoff";
 import { useSession } from "@/lib/session";
+import { openInApp } from "@/lib/browser";
+import { SITE_ORIGIN } from "@/lib/config";
 import { space } from "@/theme";
 
 export default function LoginScreen() {
@@ -76,6 +78,8 @@ export default function LoginScreen() {
       ) : null}
       <Button label="Giriş yap" loading={pending} disabled={!email.trim() || !password} onPress={() => void submit()} />
       <Button label="Şifremi unuttum" variant="ghost" onPress={() => router.push({ pathname: "/auth/forgot", params: { email: email.trim() } })} />
+      {/* The privacy policy is reachable before signing in too (App Review 5.1.1) */}
+      <Button label="Gizlilik ve KVKK aydınlatma metni" variant="ghost" onPress={() => void openInApp(`${SITE_ORIGIN}/kvkk`)} />
     </Page>
   );
 }

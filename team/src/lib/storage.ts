@@ -71,6 +71,12 @@ export const keys = {
    * not the member, so a sign-out and the next sign-in keep the choice.
    */
   pushEnabled: `${PUBLIC_PREFIX}push.enabled`,
+  /** This phone's app lock (Face ID / fingerprint) switch (D-413); the device's, like pushEnabled. */
+  appLock: `${PUBLIC_PREFIX}appLock.enabled`,
+  /** The last store version this phone was told about, so the notice is not repeated daily. */
+  updateSeen: `${PUBLIC_PREFIX}update.seen`,
+  /** Whether the first-sign-in push explanation was already offered on this phone. */
+  pushIntroShown: `${PUBLIC_PREFIX}push.introShown`,
   /** A server-side unregister that failed and is retried: the token it was for. */
   pushPendingUnregister: `${PUBLIC_PREFIX}push.pendingUnregister`,
 };

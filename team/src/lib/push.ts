@@ -195,3 +195,19 @@ export function listenForPushTaps(navigate: (route: string) => void): () => void
     rotation.remove();
   };
 }
+
+/**
+ * Whether to offer the first-sign-in explanation (D-413): once per phone,
+ * only while iOS/Android have not been asked yet and the switch is off.
+ */
+export async function shouldOfferPushIntro(): Promise<boolean> {
+  if (!Device.isDevice) return false;
+  if ((await getJson<boolean>(keys.pushIntroShown)) === true) return false;
+  // Unset reads as "on" for pushSwitchOn; here only a switch already turned on counts
+  if ((await getJson<boolean>(keys.pushEnabled)) === true) return false;
+  return (await pushPermission()) === "undetermined";
+}
+
+export async function markPushIntroShown(): Promise<void> {
+  await setJson(keys.pushIntroShown, true);
+}

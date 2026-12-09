@@ -2,8 +2,8 @@
  * The account's legal and duty switches: the KVKK notice, freezing one's own
  * duty (D-039), and the deletion request with its waiting period.
  */
+import { openInApp } from "@/lib/browser";
 import { Text } from "react-native";
-import * as WebBrowser from "expo-web-browser";
 import { Stack } from "expo-router";
 import { Body, Button, Card, Notice } from "@/components/ui";
 import { ActionButton, ViewScreen, formatDate } from "@/components/kit";
@@ -29,7 +29,7 @@ export default function Privacy() {
             <Card style={{ gap: space.sm }}>
               <Text style={type.heading}>KVKK aydınlatma metni</Text>
               <Body muted>{data.kvkk ? `${data.kvkk.title} · sürüm ${data.kvkk.version}` : "Yayımlanmış metin yok."}</Body>
-              <Button label="Metni oku" variant="secondary" onPress={() => void WebBrowser.openBrowserAsync(`${SITE_ORIGIN}/kvkk`)} />
+              <Button label="Metni oku" variant="secondary" onPress={() => void openInApp(`${SITE_ORIGIN}/kvkk`)} />
               {data.kvkk?.needsNotice ? (
                 <ActionButton action="account.acknowledgeKvkkNotice" fields={{ version: String(data.kvkk.version) }} label="Okudum" variant="primary" />
               ) : null}

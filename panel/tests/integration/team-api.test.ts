@@ -197,6 +197,21 @@ describe("Team capabilities and views (D-409)", () => {
     expect(users.users.length).toBeGreaterThan(0);
   });
 
+  it("shows an editor every announcement read-only and keeps writing them the admin's (D-413)", async () => {
+    const editor = await signIn(await staff({ role: "editor", editorStatus: "active" }));
+    const list = await view(call("/team/views/editor.announcements", { token: editor }), params("editor.announcements"));
+    expect(list.status).toBe(200);
+    expect(((await list.json()) as { canManage: boolean }).canManage).toBe(false);
+    const create = await action(
+      call("/team/actions/editor.createAnnouncement", { method: "POST", token: editor, body: { title: "Deneme", bodyMarkdown: "Metin", audience: "all" } }),
+      params("editor.createAnnouncement"),
+    );
+    expect(create.status).toBe(403);
+
+    const writer = await signIn(await createUser({ role: "writer", writerStatus: "active" }));
+    expect((await view(call("/team/views/editor.announcements", { token: writer }), params("editor.announcements"))).status).toBe(403);
+  });
+
   it("never sends an account's secrets to the admin card", async () => {
     const target = await createUser();
     const admin = await signIn(await staff({ role: "admin" }));

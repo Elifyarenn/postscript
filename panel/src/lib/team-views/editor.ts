@@ -38,6 +38,7 @@ import {
 } from "@/services/issue-area-grants";
 import { listApplicationsByStatus } from "@/services/writer-applications";
 import { mailQueueOverview, MAIL_JOB_RETENTION_DAYS, mayManageMailQueue, pendingMailDrafts, type MailQueueFilter } from "@/services/mail-queue";
+import { listAllAnnouncements } from "@/services/announcements";
 import { adminWithinEditor, panel, param, periodsOf, requiredParam, type TeamView } from "./core";
 
 const PAGE_SIZE = 50;
@@ -274,4 +275,15 @@ export const mailQueue: TeamView = async (c) => {
   const filter = filters.find((value) => value === param(c, "filter")) ?? "attention";
   const [overview, drafts] = await Promise.all([mailQueueOverview({ ...user }, filter), pendingMailDrafts({ ...user })]);
   return { filter, overview, drafts, retentionDays: MAIL_JOB_RETENTION_DAYS };
+};
+
+/**
+ * Every announcement, read-only, for anyone in the editor panel (D-413): the
+ * same list /editor/announcements shows. Writing and publishing stay the
+ * admin's (`editor.createAnnouncement` / `editor.publishAnnouncement`).
+ */
+export const editorAnnouncements: TeamView = async (c) => {
+  const user = panel(c, "editor");
+  const rows = await listAllAnnouncements({ ...user });
+  return { announcements: rows, canManage: user.role === "admin" };
 };

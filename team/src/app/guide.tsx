@@ -1,6 +1,7 @@
 /** The panel guide for each duty (D-384), as the panel shows it. */
+import { openInApp } from "@/lib/browser";
 import { useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { Body, Card } from "@/components/ui";
 import { Chips, Section, ViewScreen } from "@/components/kit";
@@ -54,7 +55,7 @@ function BlockView({ block }: { block: Block }) {
         <View style={{ gap: 4 }}>
           <Text style={type.name}>{block.title}</Text>
           {block.items.map((item) => (
-            <Text key={item.href} style={[type.body, { textDecorationLine: "underline" }]} onPress={() => void Linking.openURL(item.href)}>
+            <Text key={item.href} style={[type.body, { textDecorationLine: "underline" }]} accessibilityRole="link" onPress={() => void openInApp(item.href)}>
               {`${item.label} — ${item.note}`}
             </Text>
           ))}

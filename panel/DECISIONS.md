@@ -16139,3 +16139,63 @@ dış tarayıcı, kalıcı indirme ve çevrimdışı okuma yok; Sayı 3 ve sonra
 **Doğrulama:** `tests/integration/mobile-search.test.ts` (misafire topluluk sonucu yok,
 üyeye gönderi ve kişi); mobil `web-issues` birim testi (hangi sayı web'de, WebView'ın
 açabildiği adresler, indirme ve dış adres reddi); mobil ve Team `tsc`, `expo lint`, jest.
+
+## D-413 — PostScript Team: App Store yayın hazırlığı
+
+**İstek (ürün sahibi, 2026-12-09):** Team'i App Store'da herkese açık yayına hazırla
+(önceki denetim raporu esas). Simge, açılış logosu kontrastı, ilk girişte bildirim izni,
+App Review demo hesabı; sürüm karşılaştırma, iPad, uygulama içi tarayıcı, editör
+duyuruları, biyometrik kilit, mağaza güncelleme kontrolü, role özel hızlı işlemler.
+Backend ve yetkiler korunur; build, deploy ve gönderim yok.
+
+**Karar:**
+- **Simgeler:** Expo'nun yer tutucu simgeleri yerine logodaki "P", bordo (#360B13) zemin
+  ve altın çizgi; Android adaptif ön plan/arka plan/tek renk aynı harften. Kaynak
+  `wordmark-light.png`'nin alfa kanalı (vektör logo yok; büyütülüp kenarı yumuşatıldı).
+- **Açılış ekranı:** mobil uygulamadaki gibi açık renkli logo (`wordmark-light.png`).
+- **Privacy Manifest:** `ios.privacyManifests`: takip yok; UserDefaults (CA92.1), dosya
+  zamanı (C617.1), açılış süresi (35F9.1), disk alanı (E174.1) gerekçeleri; toplanan
+  veri türleri (e-posta, ad, telefon, fotoğraf, kullanıcı içeriği, cihaz ve kullanıcı
+  kimliği) yalnızca uygulama işlevi için, takip amaçsız.
+- **Gizlilik politikası:** KVKK metni girişten önce de açılır (giriş ekranında bağlantı).
+- **Bildirim izni:** ilk girişte (ekip erişimi açık, 2FA tamam) bir kez açıklama gösterilir;
+  "İzin ver" sistem sorusunu açar, "Şimdi değil" ayarı Hesap > Bildirimler'e bırakır.
+  Telefon başına bir kez (`push.introShown`), yalnızca sistem henüz sormamışsa.
+- **Biyometrik kilit:** isteğe bağlı, telefon başına (`appLock.enabled`); açılışta ve bir
+  dakikadan uzun aradan sonra Face ID/Touch ID/parmak izi, yedek olarak cihaz şifresi.
+  Açarken bir kez doğrulama istenir. Uygulama değiştiricide içerik örtülür. Oturum anahtarı
+  zaten Keychain'de; bu bir ekran kilidi, ikinci giriş değil. `expo-local-authentication`
+  eklendi (native; yeni derleme gerekir), `NSFaceIDUsageDescription` Türkçe.
+- **Mağaza güncellemesi:** iOS'ta App Store'un herkese açık lookup'ı (`bundleId`, üye bilgisi
+  gönderilmez); yüklü sürümden yeniyse ana sayfada "Yeni sürüm hazır", "Sonra" o sürümü
+  susturur. Android'de genel bir karşılığı olmadığından kontrol yok (OTA sürer).
+- **Sürüm karşılaştırma:** sürüm ekranında "Karşılaştır" (satır bazlı LCS, eklenen/çıkarılan
+  hem renk hem "+/−" ve VoiceOver etiketiyle) ve "Tam metin". Çok büyük metinde donmak yerine
+  tümü değişmiş sayılır.
+- **iPad:** sayfa gövdeleri geniş ekranda 760 pt'lik ortalanmış sütun (`readable`);
+  `supportsTablet` açık kalır.
+- **Uygulama içi tarayıcı:** rehber, KVKK ve profil bağlantıları SFSafariViewController /
+  Custom Tabs'ta (`openInApp`); telefon, WhatsApp ve doğrulayıcı bağlantıları kendi
+  uygulamalarında.
+- **Editör duyuruları:** yeni görünüm `editor.announcements`, editör panelindeki herkese tüm
+  duyuruları salt okunur verir (web'deki liste). Yazma/yayınlama sunucuda yine yalnız
+  admin (`editor.createAnnouncement` admin ister); `canManage` yalnızca admin'de true.
+- **Hızlı işlemler:** ana sayfada role göre en çok dört-altı düğme (yazar: yeni yazı, konu;
+  editör: incelenecekler, duyurular; çizer: çizimler; admin: bildirim gönder, başvurular).
+  Arkasındaki ekranların sunucu kontrolleri değişmedi.
+- **VoiceOver:** etiketsiz dokunulabilir öğeler etiketlendi, avatar dekoratif sayıldı,
+  hızlı işlemler araç çubuğu rolünde, dokunma alanları ≥ 44 pt.
+- **App Review demo hesabı:** `pnpm review-account -- --email <adres> --by <admin>`.
+  Yalnızca yazar (2FA gerektirmez, editör/admin yetkisi yok); normal terfi yolundan geçer
+  (uygunluk kontrolleri, `role_changes` kaydı, terfi eden admin). Açık bir sayıda
+  "Örnek taslak (App Store inceleme hesabı)" taslağı ve bir hoş geldin bildirimi; taslak
+  yazarın kendi ruhsatı olmadan yayımlanamaz (D-268). Şifre rastgele, yalnızca bir kez
+  yazdırılır. `--remove` hesabı üyeye indirir ve oturumlarını kapatır; yalnızca
+  "App Review" adlı hesaba uygulanır. Sözleşme kabul edilmez, imza akışına dokunulmaz.
+
+**KVKK:** yeni kişisel veri yok (biyometri cihazda kalır, işletim sistemi işler; mağaza
+kontrolü üye bilgisi göndermez). **Migration:** yok.
+
+**Doğrulama:** `tests/integration/review-account.test.ts`, `team-api.test.ts`'e editör
+duyuruları testi; Team birim testleri `diff`, `version`; Team `tsc`, `expo lint`, jest;
+panel `typecheck`, `lint`.

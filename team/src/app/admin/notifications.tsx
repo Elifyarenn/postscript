@@ -139,7 +139,7 @@ function Composer({ data }: { data: Overview }) {
           <Text style={type.heading}>Kişiler</Text>
           <TextField label="Ad ya da kullanıcı adıyla ara" value={search} onChangeText={setSearch} autoCapitalize="none" />
           {(found.data?.people ?? []).map((person) => (
-            <Pressable key={person.id} onPress={() => addPerson(person)} style={{ paddingVertical: space.xs }} accessibilityRole="button">
+            <Pressable key={person.id} onPress={() => addPerson(person)} style={{ paddingVertical: space.xs, minHeight: 44, justifyContent: "center" }} accessibilityRole="button" accessibilityLabel={`${person.displayName} kişisini ekle`}>
               <Text style={type.body}>+ {person.displayName}{person.username ? ` (${person.username})` : ""}</Text>
             </Pressable>
           ))}

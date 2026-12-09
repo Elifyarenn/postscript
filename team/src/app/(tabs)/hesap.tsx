@@ -1,7 +1,7 @@
 /** Hesap: the account, its security, this phone's notifications, the guides, sign-out. */
 import { Alert, Text, View, ScrollView } from "react-native";
 import { router } from "expo-router";
-import { Body, Button, Card } from "@/components/ui";
+import { Body, Button, Card, readable } from "@/components/ui";
 import { Row, Section } from "@/components/kit";
 import { useSession, useTeam } from "@/lib/session";
 import { ROLE_LABELS } from "@/lib/labels";
@@ -12,7 +12,7 @@ export default function Account() {
   const team = useTeam();
   const { signOut } = useSession();
   return (
-    <ScrollView style={{ backgroundColor: colors.paper }} contentContainerStyle={{ padding: gutter, gap: space.lg, paddingBottom: space.xxl * 2 }}>
+    <ScrollView style={{ backgroundColor: colors.paper }} contentContainerStyle={[{ padding: gutter, gap: space.lg, paddingBottom: space.xxl * 2 }, readable]}>
       <Card style={{ gap: 2 }}>
         <Text style={type.title}>{team.me.displayName}</Text>
         {team.me.penName ? <Text style={type.italic}>{team.me.penName}</Text> : null}

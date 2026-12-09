@@ -17,6 +17,7 @@
     "db:migrate": "tsx --tsconfig scripts/tsconfig.json src/db/migrate.ts",
     "seed": "tsx --tsconfig scripts/tsconfig.json scripts/seed.ts",
     "create-admin": "tsx --tsconfig scripts/tsconfig.json scripts/create-admin.ts",
+    "review-account": "tsx --tsconfig scripts/tsconfig.json scripts/review-account.ts",
     "publish-scheduled": "tsx --tsconfig scripts/tsconfig.json scripts/publish-scheduled.ts",
     "process-deletions": "tsx --tsconfig scripts/tsconfig.json scripts/process-deletions.ts",
     "purge-unverified": "tsx --tsconfig scripts/tsconfig.json scripts/purge-unverified.ts",

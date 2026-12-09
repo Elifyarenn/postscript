@@ -6,7 +6,9 @@
 import { ScrollView, RefreshControl, View, Text } from "react-native";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Body, Card, Notice, OfflineBanner, Title } from "@/components/ui";
+import { Body, Card, Notice, OfflineBanner, Title, readable } from "@/components/ui";
+import { QuickActions } from "@/components/team/quick-actions";
+import { StoreUpdateNotice } from "@/components/store-update";
 import { Row, Section, StatusBadge, formatDate, messageOf } from "@/components/kit";
 import { useSession, useTeam } from "@/lib/session";
 import { useView } from "@/lib/team";
@@ -35,13 +37,15 @@ export default function Overview() {
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
       <OfflineBanner stale />
       <ScrollView
-        contentContainerStyle={{ padding: gutter, gap: space.xl, paddingBottom: space.xxl * 2 }}
+        contentContainerStyle={[{ padding: gutter, gap: space.xl, paddingBottom: space.xxl * 2 }, readable]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.wine} />}
       >
         <View style={{ gap: space.xs }}>
           <Title>Merhaba, {team.me.penName ?? team.me.displayName}</Title>
           <Body muted>{duties.join(" · ")}</Body>
         </View>
+        <StoreUpdateNotice />
+        <QuickActions />
         {team.counts.pendingAnnouncements > 0 ? (
           <Notice tone="warning" title="Onay bekleyen duyuru">
             {`${team.counts.pendingAnnouncements} duyuru okunup onaylanmayı bekliyor. Onaylanana dek yazarlık sayfaları kapalı kalır.`}

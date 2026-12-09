@@ -20,7 +20,8 @@ import { CormorantGaramond_400Regular_Italic } from "@expo-google-fonts/cormoran
 import { isApiError } from "@/api/client";
 import { SessionProvider, useSession } from "@/lib/session";
 import { ScreenGate } from "@/components/screen-gate";
-import { listenForPushTaps, syncPushRegistration } from "@/lib/push";
+import { AppLockGate } from "@/components/app-lock";
+import { enablePush, listenForPushTaps, markPushIntroShown, shouldOfferPushIntro, syncPushRegistration } from "@/lib/push";
 import { colors, fonts } from "@/theme";
 
 // A release build closes the app on any uncaught error, even one thrown by a
@@ -72,7 +73,9 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <SessionProvider>
             <StatusBar style="light" />
-            <AppStack fontsReady={fontsLoaded || fontError !== null} />
+            <AppLockGate>
+              <AppStack fontsReady={fontsLoaded || fontError !== null} />
+            </AppLockGate>
           </SessionProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
@@ -118,6 +121,32 @@ function AppStack({ fontsReady }: { fontsReady: boolean }) {
       stopTaps();
     };
   }, [ready, signedIn]);
+
+  // First sign-in on this phone: say what the notifications are for, then let
+  // iOS/Android ask. Declining here leaves the switch in Hesap > Bildirimler (D-413).
+  const teamOpen = Boolean(team?.hasTeamAccess && !team.twoFactorSetupRequired);
+  useEffect(() => {
+    if (!ready || !signedIn || !teamOpen) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void shouldOfferPushIntro().then((offer) => {
+        if (cancelled || !offer) return;
+        void markPushIntroShown();
+        Alert.alert(
+          "Bildirimlere izin verin",
+          "Revizyon istekleri, editör kararları, görev atamaları, dönem başlangıçları ve duyurular size bildirim olarak gelsin. Bildirim türlerini Hesap > Bildirimler'den değiştirebilirsiniz.",
+          [
+            { text: "Şimdi değil", style: "cancel" },
+            { text: "İzin ver", onPress: () => void enablePush() },
+          ],
+        );
+      });
+    }, 1200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [ready, signedIn, teamOpen]);
 
   if (!ready || !fontsReady) return null;
 

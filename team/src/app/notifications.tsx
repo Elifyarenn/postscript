@@ -7,7 +7,7 @@ import { FlatList, Pressable, Text, View } from "react-native";
 import { Stack, router } from "expo-router";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { Button, Empty, ErrorState, Loading } from "@/components/ui";
+import { Button, Empty, ErrorState, Loading, readable } from "@/components/ui";
 import { formatDate } from "@/components/kit";
 import { appRouteFor } from "@/lib/links";
 import { useSession } from "@/lib/session";
@@ -40,7 +40,7 @@ export default function Inbox() {
       <Stack.Screen options={{ title: "Bildirimler" }} />
       <FlatList
         style={{ backgroundColor: colors.paper }}
-        contentContainerStyle={{ padding: gutter, gap: space.sm }}
+        contentContainerStyle={[{ padding: gutter, gap: space.sm }, readable]}
         data={items}
         keyExtractor={(item) => item.id}
         onRefresh={() => void query.refetch()}

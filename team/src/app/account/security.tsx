@@ -2,15 +2,16 @@
  * Password, e-mail and the second factor. A password change ends the other
  * sessions; turning the second factor off or on ends all of them, this one too.
  */
-import { useState } from "react";
-import { Text } from "react-native";
+import { useEffect, useState } from "react";
+import { Switch, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { Stack, router } from "expo-router";
 import { Body, Button, Card, Notice } from "@/components/ui";
 import { ActionForm, Expander, ViewScreen } from "@/components/kit";
 import { useView } from "@/lib/team";
 import { useSession } from "@/lib/session";
-import { space, type } from "@/theme";
+import { isLockEnabled, lockSupport, setLockEnabled, type LockSupport } from "@/lib/app-lock";
+import { colors, space, type } from "@/theme";
 
 type Account = { profile: { email: string; pendingEmail: string | null; role: string }; twoFactor: { enabled: boolean; recoveryCodesLeft: number } };
 
@@ -25,6 +26,7 @@ export default function Security() {
       <ViewScreen query={query}>
         {(data) => (
           <>
+            <AppLockCard />
             <Expander title="Şifre değiştir">
               <ActionForm
                 action="account.changePassword"
@@ -92,5 +94,41 @@ export default function Security() {
         )}
       </ViewScreen>
     </>
+  );
+}
+
+/** Face ID / fingerprint lock for this phone (D-413). */
+function AppLockCard() {
+  const [support, setSupport] = useState<LockSupport | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    void Promise.all([lockSupport(), isLockEnabled()]).then(([nextSupport, nextEnabled]) => {
+      setSupport(nextSupport);
+      setEnabled(nextEnabled);
+    });
+  }, []);
+  if (!support) return null;
+  return (
+    <Card style={{ gap: space.sm }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md }}>
+        <Text style={[type.heading, { flex: 1 }]}>{`${support.label} ile kilitle`}</Text>
+        <Switch
+          accessibilityLabel={`${support.label} ile uygulama kilidi`}
+          value={enabled}
+          disabled={!support.available}
+          trackColor={{ true: colors.wine, false: colors.line }}
+          onValueChange={(next) => {
+            void setLockEnabled(next).then((done) => {
+              if (done) setEnabled(next);
+            });
+          }}
+        />
+      </View>
+      <Body muted>
+        {support.available
+          ? "Uygulamayı açarken ve bir dakikadan uzun ara verdikten sonra kimliğiniz sorulur. Doğrulama olmazsa cihaz şifresi kullanılabilir."
+          : "Bu cihazda kayıtlı Face ID, Touch ID ya da parmak izi yok. Cihaz ayarlarından ekledikten sonra açabilirsiniz."}
+      </Body>
+    </Card>
   );
 }
