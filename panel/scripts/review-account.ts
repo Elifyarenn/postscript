@@ -4,10 +4,12 @@
  *   pnpm review-account -- --email appreview@example.com --by admin@example.com
  *   pnpm review-account -- --email appreview@example.com --by admin@example.com --remove
  *
- * Prints the new password once; it is stored nowhere else. Give it to Apple in
- * App Store Connect > App Review Information, then remove the account after
- * the review.
+ * Writes the new password to `.review-account-credentials.txt` (git-ignored)
+ * rather than the terminal, like the admin credentials; it is stored nowhere
+ * else. Give it to Apple in App Store Connect > App Review Information, delete
+ * the file, and remove the account after the review.
  */
+import { writeFileSync } from "node:fs";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
@@ -39,6 +41,9 @@ runScript(async () => {
     return;
   }
   const { password } = await prepareReviewAccount({ ...admin }, { email }, meta);
-  console.log(`Review account ready: ${email}`);
-  console.log(`Password (shown once): ${password}`);
+  writeFileSync(".review-account-credentials.txt", `App Review hesabı
+E-posta: ${email}
+Şifre: ${password}
+`, { mode: 0o600 });
+  console.log(`Review account ready: ${email}. Password written to .review-account-credentials.txt`);
 });

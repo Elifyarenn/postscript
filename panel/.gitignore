@@ -19,6 +19,7 @@ coverage/
 .mail/
 .neon
 .admin-credentials.txt
+.review-account-credentials.txt
 .vercel-env.txt
 .demo-users.txt
 .e2e-dev.*.log

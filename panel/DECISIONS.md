@@ -16189,8 +16189,8 @@ Backend ve yetkiler korunur; build, deploy ve gönderim yok.
   Yalnızca yazar (2FA gerektirmez, editör/admin yetkisi yok); normal terfi yolundan geçer
   (uygunluk kontrolleri, `role_changes` kaydı, terfi eden admin). Açık bir sayıda
   "Örnek taslak (App Store inceleme hesabı)" taslağı ve bir hoş geldin bildirimi; taslak
-  yazarın kendi ruhsatı olmadan yayımlanamaz (D-268). Şifre rastgele, yalnızca bir kez
-  yazdırılır. `--remove` hesabı üyeye indirir ve oturumlarını kapatır; yalnızca
+  yazarın kendi ruhsatı olmadan yayımlanamaz (D-268). Şifre rastgele; ekrana değil,
+  gitignore'daki `.review-account-credentials.txt` dosyasına yazılır (admin şifreleriyle aynı kural). `--remove` hesabı üyeye indirir ve oturumlarını kapatır; yalnızca
   "App Review" adlı hesaba uygulanır. Sözleşme kabul edilmez, imza akışına dokunulmaz.
 
 **KVKK:** yeni kişisel veri yok (biyometri cihazda kalır, işletim sistemi işler; mağaza
