@@ -13,6 +13,7 @@ import { writeFileSync } from "node:fs";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
+import { MemoryMailAdapter, setMailAdapter } from "@/lib/mail/transport";
 import { prepareReviewAccount, removeReviewAccount } from "@/services/review-account";
 import { runScript } from "./_bootstrap";
 
@@ -35,6 +36,9 @@ runScript(async () => {
     process.exit(1);
   }
   const meta = { ip: null, userAgent: "review-account CLI" };
+  // The review mailbox needs no "you are a writer now" mail, and a laptop's
+  // .env points at a local mail server that is not there
+  setMailAdapter(new MemoryMailAdapter());
   if (process.argv.includes("--remove")) {
     await removeReviewAccount({ ...admin }, { email }, meta);
     console.log(`${email}: demoted to member, sessions ended. Delete it from /admin/users when done.`);

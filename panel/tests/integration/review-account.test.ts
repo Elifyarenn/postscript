@@ -43,7 +43,12 @@ describe("review account (D-413)", () => {
     expect(drafts.map((row) => [row.title, row.status])).toEqual([[REVIEW_DRAFT_TITLE, "draft"]]);
     expect(await db.select().from(notifications).where(eq(notifications.userId, userId))).toHaveLength(1);
 
-    await expect(prepareReviewAccount(actorOf(admin), { email: "appreview@example.com" }, noMeta)).rejects.toMatchObject({ status: 409 });
+    // Running it again finishes the same account with a new password, not a second draft
+    const again = await prepareReviewAccount(actorOf(admin), { email: "appreview@example.com" }, noMeta);
+    expect(again.userId).toBe(userId);
+    expect(again.password).not.toBe(password);
+    expect(await db.select().from(articles).where(eq(articles.authorId, userId))).toHaveLength(1);
+    expect(await db.select().from(roleChanges).where(eq(roleChanges.userId, userId))).toHaveLength(1);
     await removeReviewAccount(actorOf(admin), { email: "appreview@example.com" }, noMeta);
     const [after] = await db.select().from(users).where(eq(users.id, userId));
     expect(after!.role).toBe("user");

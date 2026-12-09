@@ -11,7 +11,7 @@
 import { randomInt } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
-import { issues, sessions, users } from "@/db/schema";
+import { articles, issues, sessions, users } from "@/db/schema";
 import { checkPasswordPolicy, hashPassword } from "@/lib/password";
 import { isIssueClosed } from "@/lib/active-issue";
 import { badRequest, conflict, forbidden } from "@/lib/errors";
@@ -46,33 +46,49 @@ export async function prepareReviewAccount(
   if (!canManageUsers(actor)) throw forbidden("İnceleme hesabını yalnızca admin hazırlayabilir.");
   const email = input.email.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw badRequest("E-posta adresi geçersiz.");
-  const existing = await db.select({ id: users.id }).from(users).where(and(eq(users.email, email), isNull(users.deletedAt))).limit(1);
-  if (existing[0]) throw conflict("Bu e-postayla bir hesap zaten var; önce onu kaldırın ya da başka bir adres seçin.");
+  const [existing] = await db.select().from(users).where(and(eq(users.email, email), isNull(users.deletedAt))).limit(1);
+  // A run that stopped half way left our own review account: finish it (new
+  // password, missing pieces). Any other account under this address is refused.
+  if (existing && existing.displayName !== REVIEW_DISPLAY_NAME) {
+    throw conflict("Bu e-postayla bir hesap zaten var; önce onu kaldırın ya da başka bir adres seçin.");
+  }
+  if (existing && (existing.role === "editor" || existing.role === "admin")) {
+    throw conflict("Bu hesabın rolü inceleme hesabı için fazla yüksek.");
+  }
 
   const password = reviewPassword();
   const now = new Date();
-  const [created] = await db
-    .insert(users)
-    .values({
-      email,
-      passwordHash: await hashPassword(password),
-      displayName: REVIEW_DISPLAY_NAME,
-      role: "user",
-      // Created by an admin out of band: address and consent recorded like create-admin
-      emailVerifiedAt: now,
-      kvkkConsentAt: now,
-      kvkkConsentVersion: 1,
-      // A fixed adult date: the writer promotion checks age ≥ 18 like any other
-      birthDate: "1990-01-01",
-    })
-    .returning({ id: users.id });
+  const [created] = existing
+    ? await db
+        .update(users)
+        .set({ passwordHash: await hashPassword(password), updatedAt: now })
+        .where(eq(users.id, existing.id))
+        .returning({ id: users.id })
+    : await db
+        .insert(users)
+        .values({
+          email,
+          passwordHash: await hashPassword(password),
+          displayName: REVIEW_DISPLAY_NAME,
+          role: "user",
+          // Created by an admin out of band: address and consent recorded like create-admin
+          emailVerifiedAt: now,
+          kvkkConsentAt: now,
+          kvkkConsentVersion: 1,
+          // A fixed adult date: the writer promotion checks age ≥ 18 like any other
+          birthDate: "1990-01-01",
+        })
+        .returning({ id: users.id });
   const userId = created!.id;
 
-  await promoteToWriter(actor, userId, meta, "App Store inceleme hesabı (D-413)");
+  if (!existing || existing.role === "user") {
+    await promoteToWriter(actor, userId, meta, "App Store inceleme hesabı (D-413)");
+  }
 
   // The newest issue still open for articles; without one the account simply has no draft
   const open = (await db.select().from(issues).where(isNull(issues.deletedAt)).orderBy(desc(issues.number))).find((issue) => !isIssueClosed(issue));
-  if (open) {
+  const hasDraft = (await db.select({ id: articles.id }).from(articles).where(and(eq(articles.authorId, userId), eq(articles.title, REVIEW_DRAFT_TITLE))).limit(1)).length > 0;
+  if (open && !hasDraft) {
     await createArticle(
       actor,
       {
@@ -87,7 +103,7 @@ export async function prepareReviewAccount(
     );
   }
 
-  await notify({
+  if (!existing) await notify({
     userId,
     kind: "editorial.push",
     title: "PostScript Team'e hoş geldiniz",
