@@ -149,7 +149,7 @@ export type NotificationsPage = { notifications: NotificationItem[]; unread: num
 
 export type ReportTarget = "post" | "comment" | "direct_message" | "anon_message" | "member";
 
-export type PushCategory = "follows" | "reactions" | "replies" | "messages" | "moderation" | "editorial";
+export type PushCategory = "follows" | "reactions" | "replies" | "messages" | "moderation" | "editorial" | "posts" | "magazine";
 export type PushPreferences = Record<PushCategory, boolean>;
 
 export type SessionItem = {

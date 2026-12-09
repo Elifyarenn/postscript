@@ -23,8 +23,10 @@ const CATEGORIES: { key: PushCategory; label: string; hint: string }[] = [
   { key: "replies", label: "Yanıtlar ve bahsetmeler", hint: "Gönderilerinize yanıtlar, sizi anan gönderiler" },
   { key: "reactions", label: "Etkileşimler", hint: "Beğeniler ve yeniden paylaşımlar" },
   { key: "follows", label: "Yeni takipçiler", hint: "Biri sizi takip ettiğinde" },
+  { key: "posts", label: "Takip ettiklerinizin gönderileri", hint: "Takip ettiğiniz biri yeni bir gönderi paylaştığında" },
+  { key: "magazine", label: "Yeni sayı ve dergi yazıları", hint: "Yeni sayı yayımlandığında ve takip ettiğiniz yazarın yazısı çıktığında" },
   { key: "moderation", label: "Bildirim sonuçları", hint: "Raporlarınız ve içeriğinizle ilgili kararlar" },
-  { key: "editorial", label: "PostScript'ten", hint: "Yeni sayı ve editoryal duyurular" },
+  { key: "editorial", label: "PostScript'ten", hint: "Editoryal duyurular" },
 ];
 
 const KEY = ["me", "push-preferences"] as const;
@@ -157,7 +159,7 @@ function NotificationSettings() {
               key={category.key}
               label={category.label}
               hint={category.hint}
-              value={query.data[category.key]}
+              value={query.data[category.key] ?? true}
               disabled={save.isPending}
               onChange={(next) => save.mutate({ ...query.data, [category.key]: next })}
             />

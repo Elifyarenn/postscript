@@ -2458,6 +2458,9 @@ export const notificationPreferences = pgTable("notification_preferences", {
   messages: boolean("messages").notNull().default(true),
   moderation: boolean("moderation").notNull().default(true),
   editorial: boolean("editorial").notNull().default(true),
+  // Posts of followed members and new issues/articles (D-411)
+  posts: boolean("posts").notNull().default(true),
+  magazine: boolean("magazine").notNull().default(true),
   // PostScript Team's own categories (D-409); the reader app never shows or changes them
   teamWork: boolean("team_work").notNull().default(true),
   teamDocuments: boolean("team_documents").notNull().default(true),
@@ -2486,6 +2489,8 @@ export const pushDeliveries = pgTable(
     notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "cascade" }),
     category: text("category").notNull(),
     title: text("title").notNull(),
+    /** Only an admin's own broadcast text (D-411); event pushes stay title-only. */
+    body: text("body"),
     href: text("href"),
     status: text("status").notNull().default("pending"),
     attempts: integer("attempts").notNull().default(0),
@@ -2506,6 +2511,47 @@ export const pushDeliveries = pgTable(
     check("push_deliveries_status", sql`${t.status} in ('pending', 'processing', 'sent', 'delivered', 'failed')`),
   ],
 );
+
+/** Reusable texts for admin broadcasts (D-411). */
+export const pushTemplates = pgTable("push_templates", {
+  id: id(),
+  name: text("name").notNull(),
+  body: text("body").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * An admin broadcast, sent now or at `scheduled_at` (D-411). Moving from
+ * `scheduled` to `sending` is the claim: only one run ever sends a campaign.
+ */
+export const pushCampaigns = pgTable(
+  "push_campaigns",
+  {
+    id: id(),
+    body: text("body").notNull(),
+    groups: jsonb("groups").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    userIds: jsonb("user_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    status: text("status").notNull().default("scheduled"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    recipientCount: integer("recipient_count"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("push_campaigns_due_idx").on(t.status, t.scheduledAt),
+    check("push_campaigns_status", sql`${t.status} in ('scheduled', 'sending', 'sent', 'cancelled')`),
+  ],
+);
+
+/** One row per automatic notification ever sent, so no run sends it twice (D-411). */
+export const notificationDedupe = pgTable("notification_dedupe", {
+  key: text("key").primaryKey(),
+  createdAt: createdAt(),
+});
 
 export type PushDevice = typeof pushDevices.$inferSelect;
 export type NotificationPreferences = typeof notificationPreferences.$inferSelect;

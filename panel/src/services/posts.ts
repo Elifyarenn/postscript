@@ -17,6 +17,7 @@ import {
   desc,
   eq,
   gte,
+  ilike,
   inArray,
   isNotNull,
   isNull,
@@ -45,11 +46,13 @@ import { writeAudit } from "@/lib/audit";
 import { canModerateCommunity, type Actor } from "@/lib/auth/rbac";
 import { badRequest, forbidden, notFound, rateLimited } from "@/lib/errors";
 import { maskBannedWords } from "@/lib/moderation";
+import { containsPattern } from "@/lib/search";
 import { extractMentions, MAX_POST_LENGTH } from "@/lib/post-text";
 import { mergeTimeline, rankExplorePosts, rankSuggestions } from "@/lib/ranking";
 import { recordTraffic, trafficCutoff } from "@/lib/traffic";
 import { activeBannedWords, assertMayPost } from "./community";
 import { assertCanPostInCommunity } from "./communities";
+import { notifyFollowersOfPost } from "@/services/auto-notify";
 import { notify } from "./notifications";
 import {
   getProfile,
@@ -317,7 +320,7 @@ export async function createPost(
 
   const body = maskBannedWords(parsed.data.body, await activeBannedWords());
 
-  return db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(posts)
       .values({ authorId: me.id, body, replyToId: parent?.id ?? null, communityId })
@@ -362,6 +365,9 @@ export async function createPost(
 
     return { id: row!.id };
   });
+  // A reply reaches the replied-to author above; a new post reaches followers (D-411)
+  if (!parent) await notifyFollowersOfPost(me.id, me.username, created.id);
+  return created;
 }
 
 /**
@@ -620,6 +626,23 @@ export async function listExplorePosts(
 }
 
 /** Friends of friends first; when that runs short, the most followed members. */
+/** Posts whose text contains the query, newest first, as the viewer may see them (D-412). */
+export async function searchPosts(actor: Actor, rawQuery: string, limit = 20): Promise<PostView[]> {
+  assertMayPost(actor);
+  const query = rawQuery.trim().slice(0, 60);
+  if (query.length < 2) return [];
+  const [blocked, candidates] = await Promise.all([
+    blockedIdsFor(actor.id),
+    db
+      .select({ postId: posts.id, at: posts.createdAt })
+      .from(posts)
+      .where(and(isNull(posts.deletedAt), ilike(posts.body, containsPattern(query))))
+      .orderBy(desc(posts.createdAt))
+      .limit(limit),
+  ]);
+  return hydrate(actor.id, candidates.map((row) => ({ ...row, repostedBy: null })), blocked);
+}
+
 export async function suggestMembers(actor: Actor, limit = 5): Promise<MemberListItem[]> {
   assertMayPost(actor);
   const [blocked, followedIds] = await Promise.all([blockedIdsFor(actor.id), followedIdsFor(actor.id)]);

@@ -16,6 +16,7 @@ import { processMailQueue } from "@/services/mail-queue";
 import { announceOpenedIssueWindows } from "@/services/issue-mail";
 import { remindOpenReports } from "@/services/reports";
 import { checkPushReceipts, dispatchPendingPushes } from "@/services/push";
+import { runNotificationTick } from "@/services/auto-notify";
 
 // Two sends a second leave room for about 400 mails in one run
 export const maxDuration = 300;
@@ -30,6 +31,8 @@ export async function GET(request: Request) {
   // A report nearing its 24 hours: an outside scheduler running this every few
   // minutes is what makes the reminder timely; the daily run alone may be late (D-367)
   const reportReminders = await remindOpenReports();
+  // Planned broadcasts and topic reminders whose minute has come (D-411)
+  const notificationTick = await runNotificationTick();
   // Counts only: the response is kept in Vercel's logs
   const result = await processMailQueue({ budgetMs: 240_000, limit: 1000 });
   // The outside scheduler's frequent run also retries pushes and reads their
@@ -44,5 +47,5 @@ export async function GET(request: Request) {
     const reason = error instanceof Error ? error.message : "push failed";
     pushes = { error: (reason.split(String.fromCharCode(10))[0] ?? "").slice(0, 120) };
   }
-  return NextResponse.json({ ok: true, announced, reportReminders, pushes, ...result }, { headers: { "cache-control": "no-store" } });
+  return NextResponse.json({ ok: true, announced, reportReminders, notificationTick, pushes, ...result }, { headers: { "cache-control": "no-store" } });
 }

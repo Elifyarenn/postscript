@@ -61,6 +61,13 @@ import { setHybridWriterRole } from "@/services/users";
 import { saveSiteSettings, SITE_SETTING_KEYS } from "@/services/site-settings";
 import { publishKvkkVersion } from "@/services/kvkk";
 import { setIllustrationArea } from "@/services/illustrations";
+import {
+  cancelPushCampaign,
+  createPushCampaign,
+  deletePushTemplate,
+  savePushTemplate,
+  updatePushCampaign,
+} from "@/services/push-campaigns";
 import { requestMetadata, requireRole, revokeAllSessions } from "@/lib/auth/session";
 import { assertCsrfFromForm } from "@/lib/csrf";
 import {
@@ -1077,5 +1084,67 @@ export async function setIllustrationAreaAction(
 
     revalidatePath("/admin/cizimler");
     return { success: "Kategori kaydedildi." };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Push broadcasts (D-411)                                             */
+/* ------------------------------------------------------------------ */
+
+function campaignInput(formData: FormData) {
+  const scheduledAt = optionalText(formData, "scheduledAt");
+  return {
+    body: text(formData, "body"),
+    groups: formData.getAll("groups").map(String).filter(Boolean),
+    userIds: formData.getAll("userIds").map(String).filter(Boolean),
+    scheduledAt: scheduledAt || null,
+  };
+}
+
+export async function savePushTemplateAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("admin");
+    const meta = await requestMetadata();
+    await savePushTemplate({ ...user }, { id: optionalText(formData, "id"), name: text(formData, "name"), body: text(formData, "body") }, meta);
+    return { success: "Şablon kaydedildi." };
+  });
+}
+
+export async function deletePushTemplateAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("admin");
+    await deletePushTemplate({ ...user }, text(formData, "id"), await requestMetadata());
+    return { success: "Şablon silindi." };
+  });
+}
+
+export async function createPushCampaignAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("admin");
+    const campaign = await createPushCampaign({ ...user }, campaignInput(formData), await requestMetadata());
+    return {
+      success: campaign.status === "sent" ? `Bildirim gönderildi (${campaign.recipientCount ?? 0} kişi).` : "Bildirim planlandı.",
+    };
+  });
+}
+
+export async function updatePushCampaignAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("admin");
+    await updatePushCampaign({ ...user }, text(formData, "id"), campaignInput(formData), await requestMetadata());
+    return { success: "Planlanmış bildirim güncellendi." };
+  });
+}
+
+export async function cancelPushCampaignAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("admin");
+    await cancelPushCampaign({ ...user }, text(formData, "id"), await requestMetadata());
+    return { success: "Planlanmış bildirim iptal edildi." };
   });
 }

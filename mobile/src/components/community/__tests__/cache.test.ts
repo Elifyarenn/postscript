@@ -1,5 +1,5 @@
 import type { Post } from "@/api/types";
-import { charactersLeft, chatRows, matchesNotificationFilter, patchPostsIn, removePostIn, togglePatch, uniquePosts } from "../cache";
+import { charactersLeft, groupNotifications, chatRows, matchesNotificationFilter, patchPostsIn, removePostIn, togglePatch, uniquePosts } from "../cache";
 
 function post(id: string, extra: Partial<Post> = {}): Post {
   return {
@@ -90,5 +90,20 @@ describe("matchesNotificationFilter", () => {
 describe("charactersLeft", () => {
   it("counts trimmed text like the server", () => {
     expect(charactersLeft("  abc  ", 10)).toBe(7);
+  });
+});
+
+describe("groupNotifications (D-411)", () => {
+  const row = (id: string, kind: string, href: string | null, readAt: string | null = "2026-01-01") => ({ id, kind, href, readAt });
+  it("folds a run of the same event on the same thing and keeps it unread while any row is", () => {
+    const groups = groupNotifications([
+      row("1", "social.like", "/social/posts/a"),
+      row("2", "social.like", "/social/posts/a", null),
+      row("3", "social.reply", "/social/posts/a"),
+      row("4", "social.direct_message", "/social/messages/x"),
+      row("5", "social.direct_message", "/social/messages/x"),
+    ]);
+    expect(groups.map((group) => [group.head.id, group.more])).toEqual([["1", 1], ["3", 0], ["4", 0], ["5", 0]]);
+    expect(groups[0]!.head.readAt).toBeNull();
   });
 });

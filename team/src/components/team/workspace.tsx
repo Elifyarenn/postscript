@@ -29,8 +29,7 @@ import {
   Timer,
   UserPlus,
   Users,
-  type LucideProps,
-} from "lucide-react-native";
+  type LucideProps, BellRing } from "lucide-react-native";
 import type { TeamMe } from "@/api/types";
 import type { Duty } from "@/components/team/contexts";
 import { colors, fonts, radius, shadow, space, type } from "@/theme";
@@ -50,6 +49,7 @@ const MODULES: Record<Duty, Module[]> = {
     { key: "issues", title: "Sayılar", subtitle: "Planlama, sayfalar, testler, yayın", path: "/admin/issues", icon: BookOpen, group: "Yayın" },
     { key: "publish", title: "Yayın kuyruğu", subtitle: "Onay bekleyen ve planlanan yazılar", path: "/editor/articles?status=ready_for_publishing", icon: ClipboardCheck, group: "Yayın" },
     { key: "announcements", title: "Duyurular", subtitle: "Ekibe duyuru yayınla", path: "/admin/announcements", icon: Megaphone, group: "Yayın" },
+    { key: "push", title: "Bildirim gönder", subtitle: "Anlık ya da planlı bildirim", path: "/admin/notifications", icon: BellRing, group: "Yayın" },
     { key: "users", title: "Kullanıcılar", subtitle: "Roller, terfi, yasaklama", path: "/admin/users", icon: Users, group: "Ekip" },
     { key: "applications", title: "Başvurular", subtitle: "Yazar başvurularını karara bağla", path: "/admin/applications", icon: UserPlus, group: "Ekip" },
     { key: "categories", title: "Yazı alanları", subtitle: "Kategoriler ve editörleri", path: "/admin/categories", icon: Shapes, group: "Ekip" },

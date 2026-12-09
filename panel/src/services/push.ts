@@ -21,7 +21,7 @@ import { runInBackground } from "@/lib/background";
 import { env, isProduction } from "@/lib/env";
 import { badRequest, notFound } from "@/lib/errors";
 
-export const PUSH_CATEGORIES = ["follows", "reactions", "replies", "messages", "moderation", "editorial"] as const;
+export const PUSH_CATEGORIES = ["follows", "reactions", "replies", "messages", "moderation", "editorial", "posts", "magazine"] as const;
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
 
 /** What the lock screen says; deliberately says nothing about the content. */
@@ -32,6 +32,8 @@ export const PUSH_TITLES: Record<PushCategory, string> = {
   messages: "Yeni bir mesajın var",
   moderation: "Bir bildirimin sonuçlandı",
   editorial: "PostScript'ten yeni bir bildirim",
+  posts: "Takip ettiğin biri yeni bir gönderi paylaştı",
+  magazine: "PostScript'te yeni bir yazı ya da sayı var",
 };
 
 /**
@@ -66,6 +68,8 @@ const PREFERENCE_COLUMN: Record<AnyPushCategory, keyof typeof notificationPrefer
   messages: "messages",
   moderation: "moderation",
   editorial: "editorial",
+  posts: "posts",
+  magazine: "magazine",
   team_work: "teamWork",
   team_documents: "teamDocuments",
   team_announcements: "teamAnnouncements",
@@ -111,6 +115,9 @@ export function categoryForKind(kind: string): AnyPushCategory {
   if (kind === "social.like" || kind === "social.repost") return "reactions";
   if (kind === "social.reply" || kind === "social.mention") return "replies";
   if (kind === "social.direct_message") return "messages";
+  if (kind === "social.comment") return "replies";
+  if (kind === "social.post") return "posts";
+  if (kind.startsWith("magazine.")) return "magazine";
   if (kind.startsWith("moderation.")) return "moderation";
   return "editorial";
 }
@@ -146,6 +153,8 @@ const ALL_ON: PushPreferences = {
   messages: true,
   moderation: true,
   editorial: true,
+  posts: true,
+  magazine: true,
 };
 
 export async function getPushPreferences(actor: Actor): Promise<PushPreferences> {
@@ -162,11 +171,18 @@ export async function getPushPreferences(actor: Actor): Promise<PushPreferences>
     messages: row.messages,
     moderation: row.moderation,
     editorial: row.editorial,
+    posts: row.posts,
+    magazine: row.magazine,
   };
 }
 
+/** The two D-411 switches are optional: app builds from before them send six keys and keep working. */
+const NEWER_CATEGORIES: readonly PushCategory[] = ["posts", "magazine"];
+
 export const pushPreferencesSchema = z.strictObject(
-  Object.fromEntries(PUSH_CATEGORIES.map((key) => [key, z.boolean()])) as Record<PushCategory, z.ZodBoolean>,
+  Object.fromEntries(
+    PUSH_CATEGORIES.map((key) => [key, NEWER_CATEGORIES.includes(key) ? z.boolean().optional() : z.boolean()]),
+  ) as Record<PushCategory, z.ZodBoolean>,
 );
 
 export async function setPushPreferences(actor: Actor, rawInput: unknown): Promise<PushPreferences> {
@@ -175,18 +191,19 @@ export async function setPushPreferences(actor: Actor, rawInput: unknown): Promi
     throw badRequest("Bildirim tercihleri geçersiz.", z.flattenError(parsed.error).fieldErrors);
   }
   const now = new Date();
+  const values: PushPreferences = { ...(await getPushPreferences(actor)), ...parsed.data };
   // Insert-or-update in two plain statements rather than an upsert: the same
   // code then behaves alike on PGlite and postgres.js (D-078)
   const updated = await db
     .update(notificationPreferences)
-    .set({ ...parsed.data, updatedAt: now })
+    .set({ ...values, updatedAt: now })
     .where(eq(notificationPreferences.userId, actor.id))
     .returning({ userId: notificationPreferences.userId });
   if (updated.length === 0) {
-    await db.insert(notificationPreferences).values({ userId: actor.id, ...parsed.data });
+    await db.insert(notificationPreferences).values({ userId: actor.id, ...values });
   }
   // Turning a category off also drops what was still waiting to be sent for it
-  const off = PUSH_CATEGORIES.filter((key) => !parsed.data[key]);
+  const off = PUSH_CATEGORIES.filter((key) => !values[key]);
   if (off.length > 0) {
     await db
       .update(pushDeliveries)
@@ -199,7 +216,7 @@ export async function setPushPreferences(actor: Actor, rawInput: unknown): Promi
         ),
       );
   }
-  return parsed.data;
+  return values;
 }
 
 export type TeamPushPreferences = Record<TeamPushCategory, boolean>;
@@ -351,6 +368,8 @@ export type PushEvent = {
   category: AnyPushCategory;
   href: string | null;
   notificationId?: string | null;
+  /** An admin broadcast's own text (D-411); never set for member content. */
+  body?: string | null;
 };
 
 /**
@@ -408,10 +427,70 @@ export async function queuePush(event: PushEvent, executor: Executor = db): Prom
       notificationId: event.notificationId ?? null,
       category: event.category,
       title: titleFor(event.category),
+      body: event.body ?? null,
       href: pushableHref(event.href, appForCategory(event.category)),
     })),
   );
   return fresh.length;
+}
+
+/**
+ * The same as `queuePush` for many members at once (D-411): a new issue or a
+ * broadcast reaches hundreds of members, and three queries per member would
+ * outlast the function. Devices, preferences and earlier rows are each read
+ * once for the whole batch.
+ */
+export async function queuePushBulk(events: PushEvent[], executor: Executor = db): Promise<number> {
+  let queued = 0;
+  for (let start = 0; start < events.length; start += 500) {
+    const chunk = events.slice(start, start + 500);
+    const userIds = [...new Set(chunk.map((event) => event.userId))];
+    const devices = await executor
+      .select({ id: pushDevices.id, userId: pushDevices.userId, app: pushDevices.app })
+      .from(pushDevices)
+      .innerJoin(sessions, eq(pushDevices.sessionId, sessions.id))
+      .where(
+        and(
+          inArray(pushDevices.userId, userIds),
+          isNull(pushDevices.revokedAt),
+          isNull(sessions.revokedAt),
+          gt(sessions.expiresAt, new Date()),
+        ),
+      );
+    if (devices.length === 0) continue;
+    const prefs = await executor.select().from(notificationPreferences).where(inArray(notificationPreferences.userId, userIds));
+    const prefOf = new Map(prefs.map((row) => [row.userId, row]));
+    const already = await executor
+      .select({ deviceId: pushDeliveries.deviceId, eventKey: pushDeliveries.eventKey })
+      .from(pushDeliveries)
+      .where(
+        and(
+          inArray(pushDeliveries.eventKey, chunk.map((event) => event.eventKey)),
+          inArray(pushDeliveries.deviceId, devices.map((device) => device.id)),
+        ),
+      );
+    const done = new Set(already.map((row) => `${row.eventKey}|${row.deviceId}`));
+    const rows = chunk.flatMap((event) => {
+      const app = appForCategory(event.category);
+      const pref = prefOf.get(event.userId);
+      if (pref && !pref[PREFERENCE_COLUMN[event.category]]) return [];
+      return devices
+        .filter((device) => device.userId === event.userId && device.app === app && !done.has(`${event.eventKey}|${device.id}`))
+        .map((device) => ({
+          deviceId: device.id,
+          userId: event.userId,
+          eventKey: event.eventKey,
+          notificationId: event.notificationId ?? null,
+          category: event.category,
+          title: titleFor(event.category),
+          body: event.body ?? null,
+          href: pushableHref(event.href, app),
+        }));
+    });
+    if (rows.length > 0) await executor.insert(pushDeliveries).values(rows);
+    queued += rows.length;
+  }
+  return queued;
 }
 
 /** Queues and asks for a send once the response is out. Never throws. */
@@ -435,8 +514,11 @@ export async function queuePushAndSend(event: PushEvent, executor: Executor = db
 export type ExpoMessage = {
   to: string;
   title: string;
+  body?: string;
   sound: "default";
-  data: { href: string | null; notificationId: string | null };
+  /** Android groups notifications by channel; the apps create one per category (D-411). */
+  channelId?: string;
+  data: { href: string | null; notificationId: string | null; category?: string };
 };
 
 /** Expo's per-message answer: ok, or an error with a reason code. */
@@ -519,6 +601,8 @@ export async function dispatchPendingPushes({ limit = 100 }: { limit?: number } 
       userId: pushDeliveries.userId,
       deviceId: pushDeliveries.deviceId,
       title: pushDeliveries.title,
+      body: pushDeliveries.body,
+      category: pushDeliveries.category,
       href: pushDeliveries.href,
       notificationId: pushDeliveries.notificationId,
       attempts: pushDeliveries.attempts,
@@ -579,8 +663,10 @@ export async function dispatchPendingPushes({ limit = 100 }: { limit?: number } 
         batch.map((row) => ({
           to: tokenOf.get(row.deviceId)!,
           title: row.title,
+          ...(row.body ? { body: row.body } : {}),
           sound: "default",
-          data: { href: row.href, notificationId: row.notificationId },
+          channelId: row.category,
+          data: { href: row.href, notificationId: row.notificationId, category: row.category },
         })),
       );
     } catch (error) {

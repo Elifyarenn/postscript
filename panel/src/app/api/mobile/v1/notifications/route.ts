@@ -3,9 +3,10 @@ import { cursorParam, handle, intParam, privateJson, requireMobileAuth } from "@
 import { encodeCursor } from "@/lib/page-cursor";
 import { listNotifications, unreadNotificationCount, type InboxScope } from "@/services/notifications";
 
-/** ?app=team narrows to PostScript Team's notifications (D-409). */
+/** ?app=team narrows to PostScript Team's notifications (D-409), ?app=reader leaves them out (D-411). */
 function scopeOf(request: Request): InboxScope {
-  return new URL(request.url).searchParams.get("app") === "team" ? "team" : "all";
+  const app = new URL(request.url).searchParams.get("app");
+  return app === "team" ? "team" : app === "reader" ? "reader" : "all";
 }
 
 

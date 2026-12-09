@@ -4,6 +4,7 @@
  * Issue management is the admin's business since the editor panel was narrowed
  * to review and media (D-059); reading stays open to every editor.
  */
+import { notifyIssuePublished } from "@/services/auto-notify";
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import { z } from "zod";
@@ -226,6 +227,8 @@ export async function setIssueStatus(
 
   if (publishing) {
     await triggerRevalidate({ type: "issue.published", issueNumber: updated!.number });
+    // Every member hears of it once; a second click finds the claim keys taken (D-411)
+    await notifyIssuePublished(issueId);
   } else if (existing.status === "published") {
     // Off the air means closed to everyone now, CDN copies included (D-317, D-343)
     await forgetCachedPictures([issueCacheTag(issueId)]);

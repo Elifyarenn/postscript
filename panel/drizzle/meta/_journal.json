@@ -547,6 +547,13 @@
       "when": 1796714231799,
       "tag": "0078_short_shinobi_shaw",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796809487887,
+      "tag": "0079_fluffy_cannonball",
+      "breakpoints": true
     }
   ]
 }

@@ -16020,3 +16020,72 @@ eksik kalan kapılarını tamamlıyor.
 
 **Doğrulama:** `tests/integration/team-api.test.ts` (16 test), `team/` için jest (9 test),
 `tsc --noEmit` ve `expo lint`.
+
+## D-411 — Bildirimler: otomatik olaylar, yönetici yayını ve planlama, uygulamalar arası ayrım
+
+**İstek (ürün sahibi, 2026-12-09):** PostScript'te yeni sayı, dergi yazısı, takip edilen
+gönderisi, beğeni, yorum, yanıt, etiketleme, takip ve DM bildirimleri; PostScript Team'de
+duyuru, dönem başlangıcı, yaklaşan dönem bitişi (yalnızca işi bitirmeyenlere), revizyon,
+teslim, kabul/ret, görev ataması ve mesajlaşma bildirimleri; Team'de yöneticinin grup ve
+kişi seçip anlık ya da planlı bildirim gönderdiği ekran, düzenlenebilir şablonlar,
+planlananı düzenleme/iptal ve gönderim geçmişi. Mevcut Expo altyapısı, iki uygulamanın
+token ve bildirimleri ayrık, mükerrer gönderim yok, uygulamalar kapalıyken sunucuda çalışır.
+
+**Karar:**
+- **Var olanlar korundu:** beğeni, yeniden paylaşım, yanıt, bahsetme, takip, DM, konu
+  kararı, dönem açılışları, teslimin son günü (yalnızca teslim etmeyenler, D-336), inceleme
+  ataması zaten bildirim üretiyordu; push outbox, makbuz, cihazın uygulamaya göre ayrımı
+  (D-406, D-409) aynen.
+- **Yeni otomatik bildirimler** (`services/auto-notify.ts`, olay yazıldıktan sonra, hata
+  olayı geri almaz): takip edilen üyenin yeni gönderisi (`social.post`, takipçilere,
+  arka planda); dergi yazısına yorum (`social.comment`, yazının gösterildiği profile,
+  D-402); sayı yayımlanınca tüm doğrulanmış, yasaklı olmayan üyelere
+  (`magazine.issue_published`); yazı yayımlanınca yazının profilinin takipçilerine
+  (`magazine.article_published`); duyuru yayımlanınca hedef kitleye (`announcement.published`);
+  sözleşmenin yeni sürümü yayımlanınca yazar, editör ve çizerlere (`contract.new_version`;
+  sözleşme metni, tarafları ve imza akışı değişmedi); yazarın durum bildirimleri
+  (revizyon, kabul, planlama, yayın, geri çekme, ret — önceden yalnızca e-posta) ve
+  editör notu (`article.comment`); yazarın teslimi/yeniden teslimi alan editörlerine ve
+  inceleme editörüne (`article.submitted` / `article.resubmitted`); konu belirleme
+  döneminin son 24 saatinde yalnızca o sayıya konu önermemiş aktif yazarlara
+  (`issue.topic_last_day`, adminler hariç, D-304).
+- **Alıcı ve tercih:** yeni okuyucu kategorileri `posts` ve `magazine`
+  (`notification_preferences`'a iki kolon, varsayılan açık); yorum `replies`'a girer.
+  Eski uygulama sürümleri altı anahtar gönderdiğinde yeni iki anahtar korunur.
+- **Mükerrer gönderim:** toplu bildirimler `notifyMany` ile; her biri
+  `notification_dedupe` anahtarı (`ON CONFLICT DO NOTHING`, D-336'daki üretimde çalışan
+  desen) ile kişi başına bir kez. Push outbox'ın (olay, cihaz) benzersizliği aynen.
+- **Yönetici yayını** (`services/push-campaigns.ts`, yalnızca admin, denetim kaydı):
+  gruplar (tüm ekip, yazarlar, editörler, çizerler, yöneticiler, tüm üyeler) ve en çok
+  200 kişi; metin 1000 karakter; zaman yoksa hemen, varsa planlı (geçmiş zaman 400).
+  Ekip üyesi Team'de, diğerleri ve "tüm üyeler" PostScript'te alır; aynı yayın bir
+  hesaba iki uygulamada gitmez. `scheduled → sending` geçişi tek çalışmayı seçer;
+  takılan gönderim 10 dakika sonra yeniden alınır, kişi anahtarı tekrarı engeller.
+  Düzenleme ve iptal yalnızca `scheduled` iken (değilse 409). Yönetici yayınında
+  kilit ekranında metnin kendisi görünür (`push_deliveries.body`); üye içeriği yine
+  hiç görünmez. Şablonlar `push_templates`. Team ekranı `admin/notifications`
+  (eylemler `admin.*PushCampaign`, `admin.*PushTemplate`; görünüm `admin.notifications`).
+- **Sunucuda zamanlama:** `runNotificationTick` (planlı yayınlar, konu son günü, dönem
+  duyuruları) günlük cron'da, `/api/cron/mail`'de ve her mobil API isteğinden sonra
+  örnek başına dakikada en çok bir kez arka planda çalışır. Hobby cron günde bir kez
+  çalıştığı için dakikasında gönderim için `CRON_SECRET` + dış zamanlayıcı
+  (`/api/cron/mail`, birkaç dakikada bir) gerekir; o kurulana kadar planlı bildirim,
+  zamanı geldikten sonraki ilk uygulama trafiğinde ya da günlük çalışmada gider.
+- **Ayrım ve bildirim merkezi:** okuyucu gelen kutusu `?app=reader` ile panel işlerini
+  dışarıda bırakır (rozet sayısı da); Team `?app=team` (D-409). Uygulama içinde aynı
+  olayın aynı şey üzerindeki ardışık satırları tek satırda gruplanır, "Gönderi" ve
+  "Dergi" filtreleri eklendi. Android'de her kategori ayrı kanal (`channelId`).
+- **Saklama:** gönderilmiş/iptal edilmiş yayınlar ve tekrar anahtarları bir yıl sonra
+  silinir (`prune_push_campaigns`). KVKK metni güncellendi (yeni bildirim türleri,
+  yönetici yayınında seçilen hesaplar ve zaman, tekrar kaydı, saklama) → yönetici yeni
+  KVKK sürümünü yayımlamalı.
+
+**Migration:** 0079 (yalnızca ekleme: `push_templates`, `push_campaigns`,
+`notification_dedupe`, iki tercih kolonu, `push_deliveries.body`). Push'tan önce
+üretime uygulanmalı (D-079); yeni SQL bir Neon dalında denenmedi (D-078: dal kotası).
+
+**Doğrulama:** `tests/integration/push-campaigns.test.ts` (anlık yayın ve uygulama
+ayrımı, planla/düzenle/iptal/bir kez gönder, yetki, geçmiş zaman, şablon düzenleme,
+sayı bildirimi bir kez, konu son günü yalnızca konusu olmayana); etkilenen 19
+entegrasyon dosyası (251 test) geçti. Mobil `groupNotifications` birim testi.
+

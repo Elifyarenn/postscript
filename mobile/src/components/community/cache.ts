@@ -109,7 +109,7 @@ export function chatRows(
   return rows.reverse();
 }
 
-export type NotificationFilter = "all" | "follow" | "reaction" | "reply" | "mention";
+export type NotificationFilter = "all" | "follow" | "reaction" | "reply" | "mention" | "post" | "magazine";
 
 export function matchesNotificationFilter(kind: string, filter: NotificationFilter): boolean {
   switch (filter) {
@@ -120,13 +120,40 @@ export function matchesNotificationFilter(kind: string, filter: NotificationFilt
     case "reaction":
       return kind === "social.like" || kind === "social.repost";
     case "reply":
-      return kind === "social.reply";
+      return kind === "social.reply" || kind === "social.comment";
     case "mention":
       return kind === "social.mention";
+    case "post":
+      return kind === "social.post";
+    case "magazine":
+      return kind.startsWith("magazine.") || kind.startsWith("editorial.");
   }
 }
 
 /** Characters left, counted like the server (which trims first). */
 export function charactersLeft(text: string, max: number): number {
   return max - text.trim().length;
+}
+
+export type NotificationGroup<T> = { head: T; more: number; ids: string[] };
+
+/**
+ * Folds runs of the same event on the same thing (five likes on one post)
+ * into one row, newest first (D-411). Messages and broadcasts stay one per row.
+ */
+export function groupNotifications<T extends { id: string; kind: string; href: string | null; readAt: string | null }>(items: T[]): NotificationGroup<T & { readAt: string | null }>[] {
+  const groups: NotificationGroup<T>[] = [];
+  for (const item of items) {
+    const last = groups[groups.length - 1];
+    const foldable = item.href !== null && !item.kind.startsWith("editorial.") && item.kind !== "social.direct_message";
+    if (last && foldable && last.head.kind === item.kind && last.head.href === item.href) {
+      last.more += 1;
+      last.ids.push(item.id);
+      // A group is unread while any of its rows is
+      if (item.readAt === null && last.head.readAt !== null) last.head = { ...last.head, readAt: null };
+      continue;
+    }
+    groups.push({ head: item, more: 0, ids: [item.id] });
+  }
+  return groups;
 }

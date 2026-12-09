@@ -37,6 +37,14 @@ export async function pushPermission(): Promise<PushPermission> {
   return settings.canAskAgain ? "undetermined" : "denied";
 }
 
+/** One channel per push category (D-411): Android groups and mutes them separately; the server names the channel. */
+const CATEGORY_CHANNELS: [string, string][] = [
+  ["team_work", "İşler"],
+  ["team_documents", "Sözleşme ve belgeler"],
+  ["team_announcements", "Duyurular"],
+  ["team_admin", "Yönetim"],
+];
+
 async function ensureAndroidChannel(): Promise<void> {
   if (Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync("default", {
@@ -44,6 +52,9 @@ async function ensureAndroidChannel(): Promise<void> {
     importance: AndroidImportance.DEFAULT,
     lightColor: "#6D1E2E",
   });
+  for (const [id, name] of CATEGORY_CHANNELS) {
+    await Notifications.setNotificationChannelAsync(id, { name, importance: AndroidImportance.DEFAULT, lightColor: "#6D1E2E" });
+  }
 }
 
 /**

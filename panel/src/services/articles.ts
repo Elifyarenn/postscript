@@ -6,6 +6,12 @@
  * state machine first and gathers the guard context from the database. There is
  * no other write path for `articles.status`.
  */
+import {
+  notifyArticlePublished,
+  notifyAuthorOfEditorNote,
+  notifyAuthorOfStatusChange,
+  notifyEditorsOfSubmission,
+} from "@/services/auto-notify";
 import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -1337,6 +1343,12 @@ async function applyStatus(
   });
 
   await notifyAuthorOfStatus(updated!, to, options.note, isRejection(article.status, to));
+  // The bell and the phone too, not only the mail (D-411)
+  await notifyAuthorOfStatusChange(updated!, to, actorId, isRejection(article.status, to));
+  if (to === "in_review" && actorId === updated!.authorId) {
+    await notifyEditorsOfSubmission(updated!, article.status === "revision_requested");
+  }
+  if (to === "published") await notifyArticlePublished(updated!);
 
   if (to === "published") {
     await triggerRevalidate({ type: "article.published", slug: updated!.slug });
@@ -1430,6 +1442,7 @@ export async function addComment(
   await assertEditorCoversArticle(actor, await findArticleById(articleId));
 
   await db.insert(articleComments).values({ articleId, authorId: actor.id, body: body.trim() });
+  await notifyAuthorOfEditorNote(articleId, actor.id);
 
   await writeAudit({
     actorId: actor.id,

@@ -48,6 +48,7 @@ import { countRecentPostActivity, listRecentPostsForAdmin } from "@/services/pos
 import { listAllBannedWords, listAllCommentsForAdmin, listAllMessagesForAdmin } from "@/services/community";
 import { listCommunitiesForAdmin } from "@/services/communities";
 import { listReports } from "@/services/reports";
+import { pushCampaignOverview } from "@/services/push-campaigns";
 import { listMagazineAnonBox, unreadMagazineAnonCount } from "@/services/anon-box";
 import { issueViewReport } from "@/services/issue-views";
 import { manorGameReport } from "@/services/manor-game-stats";
@@ -433,4 +434,10 @@ export const issueViewsAdmin: TeamView = async (c) => {
 export const manorGameAdmin: TeamView = async (c) => {
   const user = panel(c, "admin");
   return { report: await manorGameReport({ ...user }) };
+};
+
+/** Notification composer (D-411): groups, templates, planned and sent broadcasts, member search. */
+export const adminNotifications: TeamView = async (c) => {
+  const user = panel(c, "admin");
+  return pushCampaignOverview({ ...user }, c.query.get("q"));
 };

@@ -145,6 +145,8 @@ export function privateJson(data: unknown, status = 200): NextResponse {
 
 /** Runs a handler and turns every thrown `AppError` into the shared error body. */
 export async function handle(run: () => Promise<Response>): Promise<Response> {
+  // Planned broadcasts and reminders ride on app traffic between cron runs (D-411)
+  void import("@/services/auto-notify").then((module) => module.maybeRunNotificationTick()).catch(() => {});
   try {
     return await run();
   } catch (error) {

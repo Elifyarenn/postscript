@@ -69,8 +69,8 @@ export async function mobileMe(userId: string) {
   const [settings, kvkk] = await Promise.all([getMemberSettings(actor), currentKvkk()]);
   // The counters need a community handle; before one is chosen they are simply zero
   const [notifications, conversations] = settings.username
-    ? await Promise.all([unreadNotificationCount(actor), unreadConversationCount(actor).catch(() => 0)])
-    : [await unreadNotificationCount(actor), 0];
+    ? await Promise.all([unreadNotificationCount(actor, "reader"), unreadConversationCount(actor).catch(() => 0)])
+    : [await unreadNotificationCount(actor, "reader"), 0];
 
   return {
     email: row.email,

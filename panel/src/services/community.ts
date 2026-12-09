@@ -6,6 +6,7 @@
  * replaced with stars at write time, so what is rendered is always already
  * clean. The blacklist itself is admin-curated; removal is a soft delete.
  */
+import { notifyArticleComment } from "@/services/auto-notify";
 import "server-only";
 import { and, asc, desc, eq, gt, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -172,7 +173,7 @@ export async function addCommunityComment(
   const body = await mask(parsed.data.body);
 
   // The comment and its 5651 traffic record land together or not at all (D-088)
-  return db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(communityComments)
       .values({ articleId: parsed.data.articleId, authorId: actor.id, body })
@@ -204,6 +205,8 @@ export async function addCommunityComment(
 
     return row!;
   });
+  await notifyArticleComment(parsed.data.articleId, actor.id);
+  return created;
 }
 
 export type CommentListItem = {

@@ -7,6 +7,7 @@
  * signed. What the writer sees is that template filled with their own details,
  * and it is the hash of the *filled* text that the acceptance records.
  */
+import { notifyAgreementPublished } from "@/services/auto-notify";
 import "server-only";
 import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -387,6 +388,8 @@ export async function publishAgreementVersion(
     after: { version: published.version, isCurrent: true },
     ip: meta.ip,
   });
+  // Only tells people a new version is out; the text and signing flow are untouched (D-411)
+  await notifyAgreementPublished(published);
 
   return published;
 }

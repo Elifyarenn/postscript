@@ -7,6 +7,8 @@
  * cannot drift apart.
  */
 import "server-only";
+import { runNotificationTick } from "@/services/auto-notify";
+import { prunePushCampaigns } from "@/services/push-campaigns";
 import { and, isNotNull, isNull, lt, lte } from "drizzle-orm";
 import { db } from "@/db/client";
 import { pendingRegistrations, sessions, users } from "@/db/schema";
@@ -134,6 +136,9 @@ export const DAILY_TASKS: readonly HousekeepingTask[] = [
   { name: "sync_public_media", run: () => reconcileAllPublicMedia() },
   // Before the queue runs, so the mail goes out in the same run (D-367)
   { name: "remind_open_reports", run: remindOpenReports },
+  // Planned broadcasts and the topic window's last-day reminder (D-411)
+  { name: "notification_tick", run: runNotificationTick },
+  { name: "prune_push_campaigns", run: prunePushCampaigns },
   // Last, so the reminders queued above go out in the same run; retries left over from the day too
   { name: "process_mail_queue", run: () => processMailQueue({ budgetMs: 120_000, limit: 1000 }) },
   // Pushes that failed right after their event get their retries here (D-406)

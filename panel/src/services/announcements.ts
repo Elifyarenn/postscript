@@ -5,6 +5,7 @@
  * writer panel until it is acknowledged. The agreement page is deliberately
  * exempt, otherwise a writer could be locked out of both at once.
  */
+import { notifyAnnouncementPublished } from "@/services/auto-notify";
 import "server-only";
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -213,6 +214,8 @@ export async function publishAnnouncement(
       })),
     );
   }
+
+  await notifyAnnouncementPublished(published!);
 
   await writeAudit({
     actorId: actor.id,

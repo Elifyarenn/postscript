@@ -8,11 +8,11 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { AtSign, Bell, Heart, MessageCircle, Settings, ShieldAlert, UserPlus } from "lucide-react-native";
+import { AtSign, Bell, BookOpen, Heart, MessageCircle, Settings, ShieldAlert, SquarePen, UserPlus } from "lucide-react-native";
 import { api } from "@/api/client";
 import type { NotificationItem, NotificationsPage } from "@/api/types";
 import { Empty, ErrorState, IconButton, Loading, OfflineBanner } from "@/components/ui";
-import { matchesNotificationFilter, type NotificationFilter } from "@/components/community/cache";
+import { groupNotifications, matchesNotificationFilter, type NotificationFilter } from "@/components/community/cache";
 import { go } from "@/components/community/hooks";
 import { Segmented, SignInGate } from "@/components/community/widgets";
 import { appRouteFor } from "@/lib/links";
@@ -26,6 +26,8 @@ const FILTERS: { value: NotificationFilter; label: string }[] = [
   { value: "reaction", label: "Beğeni" },
   { value: "reply", label: "Yorum" },
   { value: "mention", label: "Bahsetme" },
+  { value: "post", label: "Gönderi" },
+  { value: "magazine", label: "Dergi" },
 ];
 
 export default function NotificationsScreen() {
@@ -47,7 +49,8 @@ function Inbox() {
   const marked = useRef(false);
   const query = useInfiniteQuery({
     queryKey: ["notifications"],
-    queryFn: ({ pageParam }) => api<NotificationsPage>("/notifications", { query: { before: pageParam } }),
+    // Panel work lives in PostScript Team; this inbox leaves it out (D-411)
+    queryFn: ({ pageParam }) => api<NotificationsPage>("/notifications", { query: { before: pageParam, app: "reader" } }),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
@@ -56,7 +59,7 @@ function Inbox() {
   useEffect(() => {
     if (!query.isSuccess || marked.current || unread === 0) return;
     marked.current = true;
-    api("/notifications/read", { method: "POST" })
+    api("/notifications/read", { method: "POST", query: { app: "reader" } })
       .then(() => {
         // The rows on screen turn read at once, not only after the next refetch
         const readAt = new Date().toISOString();
@@ -81,7 +84,7 @@ function Inbox() {
       });
   }, [query.isSuccess, unread, client]);
 
-  const items = (query.data?.pages.flatMap((page) => page.notifications) ?? []).filter((item) => matchesNotificationFilter(item.kind, filter));
+  const items = groupNotifications((query.data?.pages.flatMap((page) => page.notifications) ?? []).filter((item) => matchesNotificationFilter(item.kind, filter)));
 
   return (
     <View style={{ flex: 1 }}>
@@ -100,8 +103,8 @@ function Inbox() {
       ) : (
         <FlatList
           data={items}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <Row item={item} />}
+          keyExtractor={(group) => group.head.id}
+          renderItem={({ item: group }) => <Row item={group.head} more={group.more} />}
           ListEmptyComponent={
             <Empty title={filter === "all" ? "Yeni bildirim yok" : "Bu türde bildirim yok"} body="Takip, beğeni, yanıt ve bahsetmeler burada görünür." />
           }
@@ -122,13 +125,15 @@ function iconFor(kind: string) {
   const color = colors.rule;
   if (kind === "social.follow") return <UserPlus size={20} color={color} />;
   if (kind === "social.like" || kind === "social.repost") return <Heart size={20} color={color} />;
-  if (kind === "social.reply") return <MessageCircle size={20} color={color} />;
+  if (kind === "social.reply" || kind === "social.comment") return <MessageCircle size={20} color={color} />;
+  if (kind === "social.post") return <SquarePen size={20} color={color} />;
+  if (kind.startsWith("magazine.")) return <BookOpen size={20} color={color} />;
   if (kind === "social.mention") return <AtSign size={20} color={color} />;
   if (kind.startsWith("moderation.")) return <ShieldAlert size={20} color={color} />;
   return <Bell size={20} color={color} />;
 }
 
-function Row({ item }: { item: NotificationItem }) {
+function Row({ item, more }: { item: NotificationItem; more: number }) {
   const route = appRouteFor(item.href);
   const unread = item.readAt === null;
   return (
@@ -147,7 +152,10 @@ function Row({ item }: { item: NotificationItem }) {
             {item.body}
           </Text>
         ) : null}
-        <Text style={styles.time}>{relativeTime(item.createdAt)}</Text>
+        <Text style={styles.time}>
+          {relativeTime(item.createdAt)}
+          {more > 0 ? ` · ve ${more} bildirim daha` : ""}
+        </Text>
       </View>
       {unread ? <View style={styles.dot} /> : null}
     </Pressable>
