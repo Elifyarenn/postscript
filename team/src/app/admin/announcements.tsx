@@ -1,12 +1,14 @@
 /**
- * Duyurular (admin): targeted announcements with a severity, published from a
- * draft, and each published one's read and acknowledgement report. Critical
- * ones always require an acknowledgement.
+ * Duyurular (yönetim): targeted announcements with a severity, published from
+ * a draft, and each published one's read and acknowledgement report. Critical
+ * ones always require an acknowledgement. Open to the admins and the main
+ * editor through the editor endpoints, which check the same rule (D-414);
+ * anyone else sees the read-only list in the Duyurular tab.
  */
 import { Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { Body, Card } from "@/components/ui";
-import { ActionButton, ActionForm, Expander, KeyValue, Section, StatusBadge, TextBlock, ViewScreen, formatDate } from "@/components/kit";
+import { ActionButton, ActionForm, Expander, KeyValue, Section, StatusBadge, TextBlock, ViewScreen, formatDate, type FieldSpec } from "@/components/kit";
 import { useView } from "@/lib/team";
 import { statusLabel } from "@/lib/labels";
 import { space, type } from "@/theme";
@@ -22,7 +24,7 @@ type Announcement = {
   pinned: boolean;
   publishedAt: string | null;
   createdAt: string;
-  report: ReportRow[];
+  report: ReportRow[] | null;
 };
 
 const AUDIENCE_LABELS: Record<string, string> = { writers: "Yazarlar", editors: "Editörler", all_staff: "Tüm ekip" };
@@ -33,29 +35,33 @@ const SEVERITY_OPTIONS = [
   { value: "critical", label: "Kritik" },
 ];
 const SEVERITY_TONE = { info: "neutral", important: "warn", critical: "bad" } as const;
+const FIELDS = [
+  { name: "title", label: "Başlık", kind: "text", required: true, max: 200 },
+  { name: "bodyMarkdown", label: "Metin (markdown)", kind: "multiline", required: true },
+  { name: "audience", label: "Hedef kitle", kind: "choice", required: true, options: AUDIENCE_OPTIONS },
+  { name: "severity", label: "Önem seviyesi", kind: "choice", required: true, options: SEVERITY_OPTIONS },
+  { name: "requiresAcknowledgement", label: "Onay gerektirir (onaylanmadan yazar paneli açılmaz)", kind: "checkbox" },
+  { name: "pinned", label: "Listenin en üstüne sabitle", kind: "checkbox" },
+] satisfies FieldSpec[];
 
 export default function AdminAnnouncements() {
-  const query = useView<{ announcements: Announcement[] }>("admin.announcements");
+  const query = useView<{ announcements: Announcement[]; canManage: boolean }>("editor.announcements");
   return (
     <>
       <Stack.Screen options={{ title: "Duyurular" }} />
       <ViewScreen query={query}>
-        {(data) => (
+        {(data) =>
+          !data.canManage ? (
+            <Body muted>Duyuruları yalnızca yönetici ve ana editör yönetebilir. Yayımlanan duyurular Duyurular sekmesinde.</Body>
+          ) : (
           <>
             <Body muted>Ekibe hedefli duyuru yayınlayın ve okundu onaylarını denetleyin.</Body>
             <Section title="Yeni duyuru">
               <Card style={{ gap: space.sm }}>
                 <ActionForm
-                  action="admin.createAnnouncement"
+                  action="editor.createAnnouncement"
                   initial={{ audience: "writers", severity: "info" }}
-                  fields={[
-                    { name: "title", label: "Başlık", kind: "text", required: true, max: 200 },
-                    { name: "bodyMarkdown", label: "Metin (markdown)", kind: "multiline", required: true },
-                    { name: "audience", label: "Hedef kitle", kind: "choice", required: true, options: AUDIENCE_OPTIONS },
-                    { name: "severity", label: "Önem seviyesi", kind: "choice", required: true, options: SEVERITY_OPTIONS },
-                    { name: "requiresAcknowledgement", label: "Onay gerektirir (onaylanmadan yazar paneli açılmaz)", kind: "checkbox" },
-                    { name: "pinned", label: "Listenin en üstüne sabitle", kind: "checkbox" },
-                  ]}
+                  fields={FIELDS}
                   submitLabel="Taslak oluştur"
                   resetOnDone
                 />
@@ -70,15 +76,17 @@ export default function AdminAnnouncements() {
               ))}
             </Section>
           </>
-        )}
+          )
+        }
       </ViewScreen>
     </>
   );
 }
 
 function AnnouncementCard({ row }: { row: Announcement }) {
-  const read = row.report.filter((person) => person.readAt).length;
-  const acknowledged = row.report.filter((person) => person.acknowledgedAt).length;
+  const report = row.report ?? [];
+  const read = report.filter((person) => person.readAt).length;
+  const acknowledged = report.filter((person) => person.acknowledgedAt).length;
   return (
     <Card style={{ gap: space.sm }}>
       <Text style={type.heading}>{row.title}</Text>
@@ -93,11 +101,21 @@ function AnnouncementCard({ row }: { row: Announcement }) {
         <TextBlock text={row.bodyMarkdown} />
       </Expander>
       {!row.publishedAt ? (
-        <ActionButton action="admin.publishAnnouncement" fields={{ announcementId: row.id }} label="Yayınla" variant="primary" confirm="Duyuru yayınlanacak. Devam edilsin mi?" />
+        <>
+          <Expander title="Düzenle">
+            <ActionForm
+              action="editor.updateAnnouncement"
+              hidden={{ announcementId: row.id }}
+              initial={{ title: row.title, bodyMarkdown: row.bodyMarkdown, audience: row.audience, severity: row.severity, requiresAcknowledgement: row.requiresAcknowledgement, pinned: row.pinned }}
+              fields={FIELDS}
+            />
+          </Expander>
+          <ActionButton action="editor.publishAnnouncement" fields={{ announcementId: row.id }} label="Yayınla" variant="primary" confirm="Duyuru yayınlanacak. Devam edilsin mi?" />
+        </>
       ) : (
-        <Expander title={`Okunma raporu · ${read}/${row.report.length} okudu${row.requiresAcknowledgement || row.severity === "critical" ? ` · ${acknowledged} onayladı` : ""}`}>
-          {row.report.length === 0 ? <Body muted>Bu kitlede kimse yok.</Body> : null}
-          {row.report.map((person) => (
+        <Expander title={`Okunma raporu · ${read}/${report.length} okudu${row.requiresAcknowledgement || row.severity === "critical" ? ` · ${acknowledged} onayladı` : ""}`}>
+          {report.length === 0 ? <Body muted>Bu kitlede kimse yok.</Body> : null}
+          {report.map((person) => (
             <View key={person.userId} style={{ gap: 2, paddingVertical: space.xs }}>
               <Text style={type.heading}>{person.displayName}</Text>
               <KeyValue label="Rol" value={statusLabel(person.role)} />
@@ -107,6 +125,13 @@ function AnnouncementCard({ row }: { row: Announcement }) {
           ))}
         </Expander>
       )}
+      <ActionButton
+        action="editor.deleteAnnouncement"
+        fields={{ announcementId: row.id }}
+        label="Sil"
+        variant="danger"
+        confirm="Duyuru silinecek; listelerden kalkar ve onay beklemeyi bırakır. Devam edilsin mi?"
+      />
     </Card>
   );
 }

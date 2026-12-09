@@ -328,6 +328,8 @@ describe("bulk sends", () => {
     setMailAdapter(slow);
 
     const editor = await createUser({ role: "editor" });
+    // Only the main editor (and the admins) write announcements (D-414)
+    await db.update(users).set({ isMainEditor: true }).where(eq(users.id, editor.id));
     const admin = await createUser({ role: "admin" });
     for (let index = 0; index < 5; index += 1) {
       await createUser({ role: "writer", writerStatus: "active", email: `yazar${index}@example.com` });

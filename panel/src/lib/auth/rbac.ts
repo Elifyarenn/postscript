@@ -205,6 +205,15 @@ export function communityBadge(person: TagPerson): string | null {
 }
 
 /**
+ * Announcements are written, edited, published and deleted by the admins and
+ * the main editor only (D-414); everyone else on the team reads them.
+ */
+export function canManageAnnouncements(actor: Actor, assignment?: Pick<EditorAssignment, "isMainEditor"> | null): boolean {
+  if (canAccessAdminPanel(actor)) return true;
+  return canAccessEditorPanel(actor) && assignment?.isMainEditor === true;
+}
+
+/**
  * Temporary areas for one issue (D-306): the admins, and the main editor who
  * hands out the issue's work (D-330). A plain category editor does not.
  */

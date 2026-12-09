@@ -3,7 +3,7 @@ import { listAllAnnouncements, readReport } from "@/services/announcements";
 import { readCsrfToken } from "@/lib/csrf";
 import { PageHeader } from "@/components/ui";
 import { AnnouncementsAdminPanel } from "@/components/announcements-admin";
-import { createAnnouncementAction, publishAnnouncementAction } from "../actions";
+import { createAnnouncementAction, publishAnnouncementAction, updateAnnouncementAction, deleteAnnouncementAction } from "../actions";
 
 export const metadata = { title: "Duyurular" };
 
@@ -36,7 +36,10 @@ export default async function AdminAnnouncementsPage({
         actions={{
           create: createAnnouncementAction,
           publish: publishAnnouncementAction,
+          update: updateAnnouncementAction,
+          remove: deleteAnnouncementAction,
         }}
+        canManage
         reportBasePath="/admin/announcements"
         announcements={announcements}
         reportRows={reportRows}

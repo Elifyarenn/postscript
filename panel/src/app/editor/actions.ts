@@ -31,7 +31,9 @@ import {
 import { attachMediaToArticle, detachMediaFromArticle, updateMediaLicense, uploadMedia } from "@/services/media";
 import {
   createAnnouncement,
+  deleteAnnouncement,
   publishAnnouncement,
+  updateAnnouncement,
 } from "@/services/announcements";
 import { assignArticleProfile } from "@/services/article-profiles";
 import { editorDecideApplication } from "@/services/writer-applications";
@@ -517,7 +519,7 @@ export async function createAnnouncementAction(
 ): Promise<ActionState> {
   return runAction(async () => {
     await assertCsrfFromForm(formData);
-    const { user } = await requireRole("admin");
+    const { user } = await requireRole("editor");
     const meta = await requestMetadata();
 
     await createAnnouncement(
@@ -526,6 +528,7 @@ export async function createAnnouncementAction(
         title: text(formData, "title"),
         bodyMarkdown: text(formData, "bodyMarkdown"),
         audience: text(formData, "audience") as "writers" | "editors" | "all_staff",
+        severity: (text(formData, "severity") || "info") as "info" | "important" | "critical",
         requiresAcknowledgement: checkbox(formData, "requiresAcknowledgement"),
         pinned: checkbox(formData, "pinned"),
       },
@@ -543,13 +546,58 @@ export async function publishAnnouncementAction(
 ): Promise<ActionState> {
   return runAction(async () => {
     await assertCsrfFromForm(formData);
-    const { user } = await requireRole("admin");
+    const { user } = await requireRole("editor");
     const meta = await requestMetadata();
 
     await publishAnnouncement({ ...user }, text(formData, "announcementId"), meta);
 
     revalidatePath("/editor/announcements");
     return { success: "Duyuru yayınlandı." };
+  });
+}
+
+export async function updateAnnouncementAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    // The service decides who may: the admins and the main editor (D-414)
+    const { user } = await requireRole("editor");
+    const meta = await requestMetadata();
+
+    await updateAnnouncement(
+      { ...user },
+      text(formData, "announcementId"),
+      {
+        title: text(formData, "title"),
+        bodyMarkdown: text(formData, "bodyMarkdown"),
+        audience: text(formData, "audience") as "writers" | "editors" | "all_staff",
+        severity: (text(formData, "severity") || "info") as "info" | "important" | "critical",
+        requiresAcknowledgement: checkbox(formData, "requiresAcknowledgement"),
+        pinned: checkbox(formData, "pinned"),
+      },
+      meta,
+    );
+
+    revalidatePath("/editor/announcements");
+    return { success: "Duyuru güncellendi." };
+  });
+}
+
+export async function deleteAnnouncementAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("editor");
+    const meta = await requestMetadata();
+
+    await deleteAnnouncement({ ...user }, text(formData, "announcementId"), meta);
+
+    revalidatePath("/editor/announcements");
+    return { success: "Duyuru silindi." };
   });
 }
 

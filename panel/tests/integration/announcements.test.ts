@@ -3,7 +3,9 @@
  * read report covers exactly the announcement's audience.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { db, type Database } from "@/db/client";
+import { users } from "@/db/schema";
 import {
   acknowledge,
   createAnnouncement,
@@ -34,7 +36,7 @@ beforeEach(async () => {
 
 async function publishAs(actorId: string, input: object) {
   const draft = await createAnnouncement(
-    { id: actorId, role: "editor", writerStatus: null, editorStatus: null, emailVerifiedAt: new Date(), isBanned: false },
+    { id: actorId, role: "admin", writerStatus: null, editorStatus: null, emailVerifiedAt: new Date(), isBanned: false },
     input,
     noMeta,
   );
@@ -47,8 +49,11 @@ async function publishAs(actorId: string, input: object) {
 
 describe("severity", () => {
   it("defaults to info and only asks for acknowledgement when told so", async () => {
+    // The main editor writes announcements as well as the admins (D-414)
+    const mainEditor = await createUser({ role: "editor" });
+    await db.update(users).set({ isMainEditor: true }).where(eq(users.id, mainEditor.id));
     const draft = await createAnnouncement(
-      actorOf(await createUser({ role: "editor" })),
+      actorOf(mainEditor),
       {
         title: "Bilgilendirme",
         bodyMarkdown: "Sadece bilgi",

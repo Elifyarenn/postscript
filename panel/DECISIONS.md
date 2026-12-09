@@ -16199,3 +16199,36 @@ kontrolü üye bilgisi göndermez). **Migration:** yok.
 **Doğrulama:** `tests/integration/review-account.test.ts`, `team-api.test.ts`'e editör
 duyuruları testi; Team birim testleri `diff`, `version`; Team `tsc`, `expo lint`, jest;
 panel `typecheck`, `lint`.
+
+## D-414 — Duyuruları yalnızca yönetici ve ana editör yönetir
+
+**İstek (ürün sahibi, 2026-12-09):** duyuru oluşturma, düzenleme, yayımlama ve silme yalnızca
+yönetici ve ana editörde; diğer ekip rolleri yalnızca görüntüler. Web, mobil, API ve sunucu
+tutarlı; yeni rol yok, ana editörün mevcut işareti (`users.is_main_editor`) kullanılır.
+D-413'teki "yazma yalnızca admin" kuralının yerini alır.
+
+**Karar:**
+- **Tek kural:** `canManageAnnouncements(actor, assignment)` (`rbac.ts`): admin paneli olan ya da
+  editör panelinde ana editör işaretli hesap (mail kuyruğu ve geçici alanlarla aynı kalıp).
+  Servis `mayManageAnnouncements` işareti hesaptan okur; oluşturma, düzenleme, yayımlama,
+  silme ve okunma raporu bu kontrolden geçer (yetkisize 403). Liste editör panelindeki
+  herkese açık kalır; yazarlar kendi duyurularını eskisi gibi görür ve onaylar.
+- **Yeni işlemler:** `updateAnnouncement` yalnızca taslakta (yayınlanmış metin okunmuş ve
+  onaylanmış olabilir: 409, silip yenisi yayımlanır). `deleteAnnouncement` yumuşak siler
+  (`deleted_at`); duyuru listelerden kalkar, onay beklemeyi bırakır, okunma kayıtları
+  denetim için kalır. Her ikisi denetim kaydına yazılır.
+- **Web:** `/editor/announcements` artık her editöre açık (menüde "Duyurular"); yönetemeyen
+  salt okunur liste görür (form, düğme, rapor yok). Taslaklarda "Düzenle", her satırda "Sil".
+  Editör eylemleri `requireRole("editor")` (2FA dahil) ister, kararı servis verir; admin
+  eylemleri admin'de kalır.
+- **API / Team:** `editor.updateAnnouncement`, `editor.deleteAnnouncement`,
+  `admin.updateAnnouncement`, `admin.deleteAnnouncement` kayıtlı. `editor.announcements`
+  `canManage` ve yöneticilere okunma raporunu döndürür; `team.me.can.manageAnnouncements`
+  aynı kuralla. Mobil yönetim ekranı editör uçlarını kullanır, düzenleme ve silme ekler;
+  ana editöre çalışma alanında "Duyurular" kutucuğu ve Duyurular sekmesinde "Duyuruları yönet".
+
+**Migration:** yok. **KVKK:** değişiklik yok.
+
+**Doğrulama:** `team-api.test.ts` (düz editör 403, ana editör oluştur/düzenle/yayımla/sil,
+yayınlanmışı düzenleme 409, admin, yazar 403); `announcements.test.ts` ve `mail-queue.test.ts`
+yeni kurala göre ana editör/admin ile; panel typecheck, lint; Team tsc, lint, jest.

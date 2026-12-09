@@ -1,7 +1,9 @@
 /**
  * The announcements authoring surface, shared by the editor and admin panels:
  * a create form with audience and severity, the announcement list, and the
- * read/acknowledgement report of a published announcement.
+ * read/acknowledgement report of a published announcement. Without
+ * `canManage` (a plain editor, D-414) it is a read-only list: no form, no
+ * buttons, no report. The server refuses the actions either way.
  */
 import { ActionButton, PanelForm } from "@/components/form";
 import {
@@ -32,6 +34,7 @@ export type AnnouncementRow = {
   severity: "info" | "important" | "critical";
   requiresAcknowledgement: boolean;
   pinned: boolean;
+  bodyMarkdown: string;
   publishedAt: Date | null;
   createdAt: Date;
 };
@@ -51,64 +54,26 @@ export function AnnouncementsAdminPanel({
   reportBasePath,
   announcements,
   reportRows,
+  canManage,
 }: {
   csrfToken: string;
-  actions: { create: ServerAction; publish: ServerAction };
+  actions: { create: ServerAction; publish: ServerAction; update: ServerAction; remove: ServerAction };
+  canManage: boolean;
   reportBasePath: string;
   announcements: AnnouncementRow[];
   reportRows: ReportRow[] | null;
 }) {
   return (
     <div className="space-y-6">
-      <Card>
-        <h2 className="mb-4 font-serif text-lg">Yeni duyuru</h2>
+      {canManage && (
+        <Card>
+          <h2 className="mb-4 font-serif text-lg">Yeni duyuru</h2>
 
-        <PanelForm action={actions.create} csrfToken={csrfToken} submitLabel="Taslak oluştur">
-          <Field label="Başlık" htmlFor="title">
-            <Input id="title" name="title" required maxLength={200} />
-          </Field>
-
-          <Field label="Metin (markdown)" htmlFor="bodyMarkdown">
-            <Textarea id="bodyMarkdown" name="bodyMarkdown" rows={8} required />
-          </Field>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Hedef kitle" htmlFor="audience">
-              <Select id="audience" name="audience" defaultValue="writers">
-                <option value="writers">Yazarlar</option>
-                <option value="editors">Editörler</option>
-                <option value="all_staff">Tüm ekip</option>
-              </Select>
-            </Field>
-
-            <Field label="Önem seviyesi" htmlFor="severity">
-              <Select id="severity" name="severity" defaultValue="info">
-                <option value="info">Bilgilendirme</option>
-                <option value="important">Önemli</option>
-                <option value="critical">Kritik</option>
-              </Select>
-            </Field>
-          </div>
-
-          <label className="flex items-center gap-2.5 text-sm">
-            <input
-              type="checkbox"
-              name="requiresAcknowledgement"
-              className="size-4 rounded border-line"
-            />
-            Onay gerektirir (onaylanmadan yazar paneli açılmaz)
-          </label>
-          <p className="text-xs text-muted">
-            Kritik seviyedeki duyurular her zaman onay gerektirir; kutu işaretli
-            olmasa da zorunludur.
-          </p>
-
-          <label className="flex items-center gap-2.5 text-sm">
-            <input type="checkbox" name="pinned" className="size-4 rounded border-line" />
-            Listenin en üstüne sabitle
-          </label>
-        </PanelForm>
-      </Card>
+          <PanelForm action={actions.create} csrfToken={csrfToken} submitLabel="Taslak oluştur">
+            <AnnouncementFields />
+          </PanelForm>
+        </Card>
+      )}
 
       <Card>
         <h2 className="mb-4 font-serif text-lg">Duyurular</h2>
@@ -142,7 +107,18 @@ export function AnnouncementsAdminPanel({
                     {row.publishedAt ? formatDate(row.publishedAt) : "Taslak"}
                   </Td>
                   <Td className="space-x-2 text-right whitespace-nowrap">
-                    {!row.publishedAt && (
+                    {canManage && !row.publishedAt && (
+                      <details className="inline-block text-left">
+                        <summary className="cursor-pointer text-xs text-accent underline">Düzenle</summary>
+                        <div className="mt-2 w-[min(90vw,32rem)] whitespace-normal">
+                          <PanelForm action={actions.update} csrfToken={csrfToken} submitLabel="Kaydet">
+                            <input type="hidden" name="announcementId" value={row.id} />
+                            <AnnouncementFields row={row} />
+                          </PanelForm>
+                        </div>
+                      </details>
+                    )}
+                    {canManage && !row.publishedAt && (
                       <ActionButton
                         action={actions.publish}
                         csrfToken={csrfToken}
@@ -151,7 +127,16 @@ export function AnnouncementsAdminPanel({
                         confirmMessage="Duyuru yayınlanacak. Devam edilsin mi?"
                       />
                     )}
-                    {row.publishedAt && (
+                    {canManage && (
+                      <ActionButton
+                        action={actions.remove}
+                        csrfToken={csrfToken}
+                        label="Sil"
+                        fields={{ announcementId: row.id }}
+                        confirmMessage="Duyuru silinecek; listelerden kalkar ve onay beklemeyi bırakır. Devam edilsin mi?"
+                      />
+                    )}
+                    {canManage && row.publishedAt && (
                       <a
                         href={`${reportBasePath}?report=${row.id}`}
                         className="text-xs text-accent underline"
@@ -167,7 +152,7 @@ export function AnnouncementsAdminPanel({
         )}
       </Card>
 
-      {reportRows && (
+      {canManage && reportRows && (
         <Card>
           <h2 className="mb-4 font-serif text-lg">Okunma raporu</h2>
 
@@ -196,5 +181,58 @@ export function AnnouncementsAdminPanel({
         </Card>
       )}
     </div>
+  );
+}
+
+/** The create form's fields, filled from a draft when it is edited (D-414). */
+function AnnouncementFields({ row }: { row?: AnnouncementRow }) {
+  const prefix = row ? `edit-${row.id}-` : "";
+  return (
+    <>
+    <Field label="Başlık" htmlFor={`${prefix}title`}>
+      <Input id={`${prefix}title`} name="title" required maxLength={200} defaultValue={row?.title} />
+    </Field>
+
+    <Field label="Metin (markdown)" htmlFor={`${prefix}bodyMarkdown`}>
+      <Textarea id={`${prefix}bodyMarkdown`} name="bodyMarkdown" rows={8} required defaultValue={row?.bodyMarkdown} />
+    </Field>
+
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Hedef kitle" htmlFor={`${prefix}audience`}>
+        <Select id={`${prefix}audience`} name="audience" defaultValue={row?.audience ?? "writers"}>
+          <option value="writers">Yazarlar</option>
+          <option value="editors">Editörler</option>
+          <option value="all_staff">Tüm ekip</option>
+        </Select>
+      </Field>
+
+      <Field label="Önem seviyesi" htmlFor={`${prefix}severity`}>
+        <Select id={`${prefix}severity`} name="severity" defaultValue={row?.severity ?? "info"}>
+          <option value="info">Bilgilendirme</option>
+          <option value="important">Önemli</option>
+          <option value="critical">Kritik</option>
+        </Select>
+      </Field>
+    </div>
+
+    <label className="flex items-center gap-2.5 text-sm">
+      <input
+        type="checkbox"
+        name="requiresAcknowledgement"
+        defaultChecked={row?.requiresAcknowledgement}
+        className="size-4 rounded border-line"
+      />
+      Onay gerektirir (onaylanmadan yazar paneli açılmaz)
+    </label>
+    <p className="text-xs text-muted">
+      Kritik seviyedeki duyurular her zaman onay gerektirir; kutu işaretli
+      olmasa da zorunludur.
+    </p>
+
+    <label className="flex items-center gap-2.5 text-sm">
+      <input type="checkbox" name="pinned" className="size-4 rounded border-line" defaultChecked={row?.pinned} />
+      Listenin en üstüne sabitle
+    </label>
+    </>
   );
 }

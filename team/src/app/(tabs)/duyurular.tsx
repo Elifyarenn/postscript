@@ -23,7 +23,7 @@ export default function Announcements() {
     return (
       <View style={{ padding: 16, gap: space.md }}>
         <Body muted>Duyurular ekip panelinin yazar tarafında yayımlanır.</Body>
-        {team.panels.admin ? <Row title="Duyuruları yönet" onPress={() => router.push("/admin/announcements")} /> : null}
+        {team.can.manageAnnouncements ? <Row title="Duyuruları yönet" onPress={() => router.push("/admin/announcements")} /> : null}
       </View>
     );
   }
@@ -31,7 +31,7 @@ export default function Announcements() {
     <ViewScreen query={query}>
       {(data) => (
         <>
-          {team.panels.admin ? <Row title="Duyuruları yönet" subtitle="Yeni duyuru, yayın, okunma raporu" onPress={() => router.push("/admin/announcements")} /> : null}
+          {team.can.manageAnnouncements ? <Row title="Duyuruları yönet" subtitle="Yeni duyuru, yayın, okunma raporu" onPress={() => router.push("/admin/announcements")} /> : null}
           {data.announcements.length === 0 ? <Body muted>Duyuru yok.</Body> : null}
           {data.announcements.map((item) => {
             const waiting = item.requiresAcknowledgement && !item.acknowledgedAt;

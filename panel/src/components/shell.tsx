@@ -140,6 +140,8 @@ export function editorNav(reviewsTopics: boolean, contactsTeam = false, mainEdit
         // Topic decisions are the main editor's (D-261)
         ...(reviewsTopics ? [{ href: "/editor/topics", label: "Konu önerileri" }] : []),
         { href: "/editor/media", label: "Medya kütüphanesi" },
+        // Every editor reads them; only the main editor and the admins write them (D-414)
+        { href: "/editor/announcements", label: "Duyurular" },
       ],
     },
     // The team's phone numbers are the main editor's too (D-267)

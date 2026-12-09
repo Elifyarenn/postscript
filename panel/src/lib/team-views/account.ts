@@ -14,7 +14,7 @@ import {
   canContactTeam,
   canManageIssueAreaGrants,
   canManageIssues,
-  canManageMailQueue,
+  canManageAnnouncements, canManageMailQueue,
   canModerateCommunity,
   canProposeTopics,
   canReviewIllustrations,
@@ -91,6 +91,8 @@ export const teamMe: TeamView = async (c) => {
       reviewTopics: assignment ? canReviewTopicProposals(user, assignment) : false,
       contactTeam: assignment ? canContactTeam(user, assignment) : false,
       manageMailQueue: canManageMailQueue(user, assignment),
+      // Same rule as the announcement service (D-414)
+      manageAnnouncements: canManageAnnouncements(user, assignment),
       manageTemporaryAreas: canManageIssueAreaGrants(user, assignment),
       manageIssues: canManageIssues(user),
       reviewIllustrations: canReviewIllustrations(user),

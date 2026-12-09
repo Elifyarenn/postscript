@@ -197,19 +197,49 @@ describe("Team capabilities and views (D-409)", () => {
     expect(users.users.length).toBeGreaterThan(0);
   });
 
-  it("shows an editor every announcement read-only and keeps writing them the admin's (D-413)", async () => {
+  it("lets only the admins and the main editor write announcements; other editors read them (D-414)", async () => {
+    const run = async (token: string, name: string, body: Record<string, unknown>) =>
+      action(call(`/team/actions/${name}`, { method: "POST", token, body }), params(name));
+    const draft = { title: "Dönem duyurusu", bodyMarkdown: "Konu dönemi başladı.", audience: "all_staff", severity: "info" };
+
     const editor = await signIn(await staff({ role: "editor", editorStatus: "active" }));
     const list = await view(call("/team/views/editor.announcements", { token: editor }), params("editor.announcements"));
     expect(list.status).toBe(200);
     expect(((await list.json()) as { canManage: boolean }).canManage).toBe(false);
-    const create = await action(
-      call("/team/actions/editor.createAnnouncement", { method: "POST", token: editor, body: { title: "Deneme", bodyMarkdown: "Metin", audience: "all" } }),
-      params("editor.createAnnouncement"),
-    );
-    expect(create.status).toBe(403);
+    expect((await run(editor, "editor.createAnnouncement", draft)).status).toBe(403);
+
+    const mainUser = await staff({ role: "editor", editorStatus: "active" });
+    await db.update(users).set({ isMainEditor: true }).where(eq(users.id, mainUser.id));
+    const main = await signIn(mainUser);
+    const me = (await (await view(call("/team/views/team.me", { token: main }), params("team.me"))).json()) as { can: { manageAnnouncements: boolean } };
+    expect(me.can.manageAnnouncements).toBe(true);
+    expect((await run(main, "editor.createAnnouncement", draft)).status).toBe(200);
+    const managed = (await (await view(call("/team/views/editor.announcements", { token: main }), params("editor.announcements"))).json()) as {
+      canManage: boolean;
+      announcements: { id: string; title: string }[];
+    };
+    expect(managed.canManage).toBe(true);
+    const id = managed.announcements[0]!.id;
+
+    // A plain editor can neither edit, publish nor delete it
+    for (const name of ["editor.updateAnnouncement", "editor.publishAnnouncement", "editor.deleteAnnouncement"]) {
+      expect((await run(editor, name, { ...draft, announcementId: id })).status).toBe(403);
+    }
+    expect((await run(main, "editor.updateAnnouncement", { ...draft, title: "Dönem duyurusu (güncel)", announcementId: id })).status).toBe(200);
+    expect((await run(main, "editor.publishAnnouncement", { announcementId: id })).status).toBe(200);
+    // Published wording is kept as read: it is deleted and replaced, not edited
+    expect((await run(main, "editor.updateAnnouncement", { ...draft, announcementId: id })).status).toBe(409);
+    expect((await run(main, "editor.deleteAnnouncement", { announcementId: id })).status).toBe(200);
+    const after = (await (await view(call("/team/views/editor.announcements", { token: editor }), params("editor.announcements"))).json()) as { announcements: unknown[] };
+    expect(after.announcements).toHaveLength(0);
+
+    const admin = await signIn(await staff({ role: "admin" }));
+    expect((await run(admin, "admin.createAnnouncement", draft)).status).toBe(200);
+    expect((await run(admin, "editor.createAnnouncement", draft)).status).toBe(200);
 
     const writer = await signIn(await createUser({ role: "writer", writerStatus: "active" }));
     expect((await view(call("/team/views/editor.announcements", { token: writer }), params("editor.announcements"))).status).toBe(403);
+    expect((await run(writer, "editor.createAnnouncement", draft)).status).toBe(403);
   });
 
   it("never sends an account's secrets to the admin card", async () => {

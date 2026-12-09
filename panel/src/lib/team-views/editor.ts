@@ -38,7 +38,7 @@ import {
 } from "@/services/issue-area-grants";
 import { listApplicationsByStatus } from "@/services/writer-applications";
 import { mailQueueOverview, MAIL_JOB_RETENTION_DAYS, mayManageMailQueue, pendingMailDrafts, type MailQueueFilter } from "@/services/mail-queue";
-import { listAllAnnouncements } from "@/services/announcements";
+import { listAllAnnouncements, mayManageAnnouncements, readReport } from "@/services/announcements";
 import { adminWithinEditor, panel, param, periodsOf, requiredParam, type TeamView } from "./core";
 
 const PAGE_SIZE = 50;
@@ -278,12 +278,16 @@ export const mailQueue: TeamView = async (c) => {
 };
 
 /**
- * Every announcement, read-only, for anyone in the editor panel (D-413): the
- * same list /editor/announcements shows. Writing and publishing stay the
- * admin's (`editor.createAnnouncement` / `editor.publishAnnouncement`).
+ * Every announcement for anyone in the editor panel (D-413), as on
+ * /editor/announcements. The admins and the main editor also get each one's
+ * read report and `canManage`; the actions check the same rule (D-414).
  */
 export const editorAnnouncements: TeamView = async (c) => {
   const user = panel(c, "editor");
-  const rows = await listAllAnnouncements({ ...user });
-  return { announcements: rows, canManage: user.role === "admin" };
+  const actor = { ...user };
+  const rows = await listAllAnnouncements(actor);
+  const canManage = await mayManageAnnouncements(actor);
+  if (!canManage) return { announcements: rows, canManage };
+  const reports = await Promise.all(rows.map((row) => (row.publishedAt ? readReport(actor, row.id) : Promise.resolve(null))));
+  return { announcements: rows.map((row, index) => ({ ...row, report: reports[index] })), canManage };
 };

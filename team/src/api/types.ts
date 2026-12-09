@@ -37,6 +37,7 @@ export type TeamMe = {
     reviewTopics: boolean;
     contactTeam: boolean;
     manageMailQueue: boolean;
+    manageAnnouncements: boolean;
     manageTemporaryAreas: boolean;
     manageIssues: boolean;
     reviewIllustrations: boolean;

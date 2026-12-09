@@ -68,6 +68,8 @@ const MODULES: Record<Duty, Module[]> = {
     { key: "team", title: "Ekip iletişimi", subtitle: "Ara, WhatsApp'tan yaz", path: "/editor/team", icon: Contact, group: "Ekip", visible: (t) => t.can.contactTeam },
     { key: "temporary", title: "Geçici alanlar", subtitle: "Süreli yazı alanları", path: "/editor/temporary-areas", icon: Timer, group: "Ekip", visible: (t) => t.can.manageTemporaryAreas },
     { key: "mail", title: "E-posta kuyruğu", subtitle: "Gönderilen ve bekleyen e-postalar", path: "/editor/mail", icon: Mail, group: "Ekip", visible: (t) => t.can.manageMailQueue },
+    // The main editor writes announcements too; admins already have the tile above (D-414)
+    { key: "announcements", title: "Duyurular", subtitle: "Ekibe duyuru yayınla", path: "/admin/announcements", icon: Megaphone, group: "Ekip", visible: (t) => t.can.manageAnnouncements && !t.panels.admin },
   ],
   writer: [
     { key: "new", title: "Yeni yazı", subtitle: "Taslak başlat", path: "/writer/new-article", icon: FilePlus2, group: "Yazarlık" },

@@ -18,7 +18,7 @@ import {
   type Role,
 } from "@/db/schema";
 import { writeAudit } from "@/lib/audit";
-import { canAccessEditorPanel, hasRole, type Actor } from "@/lib/auth/rbac";
+import { canAccessEditorPanel, canManageAnnouncements, hasRole, type Actor } from "@/lib/auth/rbac";
 import { env } from "@/lib/env";
 import { badRequest, conflict, forbidden, notFound } from "@/lib/errors";
 import { queueMails } from "@/services/mail-queue";
@@ -126,12 +126,30 @@ export async function acknowledge(
 /* Authoring                                                           */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Whether this account may write, edit, publish and delete announcements
+ * (D-414). The main editor's mark is read from the account, as the mail
+ * queue does, so every caller (web, Team API, views) asks the same question.
+ */
+export async function mayManageAnnouncements(actor: Actor): Promise<boolean> {
+  const [row] = actor.role === "editor"
+    ? await db.select({ isMainEditor: users.isMainEditor }).from(users).where(eq(users.id, actor.id)).limit(1)
+    : [];
+  return canManageAnnouncements(actor, row ?? null);
+}
+
+async function assertAnnouncementManager(actor: Actor): Promise<void> {
+  if (!(await mayManageAnnouncements(actor))) {
+    throw forbidden("Duyuruları yalnızca yönetici ve ana editör yönetebilir.");
+  }
+}
+
 export async function createAnnouncement(
   actor: Actor,
   rawInput: unknown,
   meta: RequestMeta,
 ): Promise<Announcement> {
-  if (!canAccessEditorPanel(actor)) throw forbidden();
+  await assertAnnouncementManager(actor);
 
   const parsed = announcementSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -165,12 +183,12 @@ export async function publishAnnouncement(
   announcementId: string,
   meta: RequestMeta,
 ): Promise<Announcement> {
-  if (!canAccessEditorPanel(actor)) throw forbidden();
+  await assertAnnouncementManager(actor);
 
   const rows = await db
     .select()
     .from(announcements)
-    .where(eq(announcements.id, announcementId))
+    .where(and(eq(announcements.id, announcementId), isNull(announcements.deletedAt)))
     .limit(1);
   const existing = rows[0];
   if (!existing) throw notFound("Duyuru bulunamadı.");
@@ -229,9 +247,78 @@ export async function publishAnnouncement(
   return published!;
 }
 
+async function findLiveAnnouncement(announcementId: string): Promise<Announcement> {
+  const rows = await db
+    .select()
+    .from(announcements)
+    .where(and(eq(announcements.id, announcementId), isNull(announcements.deletedAt)))
+    .limit(1);
+  if (!rows[0]) throw notFound("Duyuru bulunamadı.");
+  return rows[0];
+}
+
+/**
+ * Editing is for drafts (D-414): a published announcement may already be read
+ * and acknowledged as worded, so it is deleted and replaced, never rewritten.
+ */
+export async function updateAnnouncement(
+  actor: Actor,
+  announcementId: string,
+  rawInput: unknown,
+  meta: RequestMeta,
+): Promise<Announcement> {
+  await assertAnnouncementManager(actor);
+  const existing = await findLiveAnnouncement(announcementId);
+  if (existing.publishedAt) {
+    throw conflict("Yayınlanmış duyuru düzenlenemez; silip yenisini yayınlayın.");
+  }
+  const parsed = announcementSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw badRequest("Duyuru geçersiz.", z.flattenError(parsed.error).fieldErrors);
+  }
+  const requiresAcknowledgement = parsed.data.severity === "critical" || parsed.data.requiresAcknowledgement;
+  const [row] = await db
+    .update(announcements)
+    .set({ ...parsed.data, requiresAcknowledgement, updatedAt: new Date() })
+    .where(eq(announcements.id, announcementId))
+    .returning();
+  await writeAudit({
+    actorId: actor.id,
+    action: "announcement.updated",
+    entityType: "announcements",
+    entityId: announcementId,
+    before: { title: existing.title, audience: existing.audience, severity: existing.severity },
+    after: { title: row!.title, audience: row!.audience, severity: row!.severity },
+    ip: meta.ip,
+  });
+  return row!;
+}
+
+/**
+ * Soft delete (D-414): the announcement leaves every list and stops blocking
+ * anyone who had not acknowledged it; its read records stay for the audit.
+ */
+export async function deleteAnnouncement(actor: Actor, announcementId: string, meta: RequestMeta): Promise<void> {
+  await assertAnnouncementManager(actor);
+  const existing = await findLiveAnnouncement(announcementId);
+  await db
+    .update(announcements)
+    .set({ deletedAt: new Date(), updatedAt: new Date() })
+    .where(eq(announcements.id, announcementId));
+  await writeAudit({
+    actorId: actor.id,
+    action: "announcement.deleted",
+    entityType: "announcements",
+    entityId: announcementId,
+    before: { title: existing.title, publishedAt: existing.publishedAt?.toISOString() ?? null },
+    ip: meta.ip,
+  });
+}
+
 /** Read report for the panels: who has seen and who has acknowledged. */
 export async function readReport(actor: Actor, announcementId: string) {
-  if (!canAccessEditorPanel(actor)) throw forbidden();
+  // Who read what is the managers' tool, not part of reading announcements
+  await assertAnnouncementManager(actor);
 
   const rows = await db
     .select({ audience: announcements.audience })

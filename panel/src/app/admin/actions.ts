@@ -42,7 +42,7 @@ import {
   setLicenceCommercialUse,
 } from "@/services/contributor-documents";
 import { removeUnlicensedFormerWriterWorks } from "@/services/unlicensed-works";
-import { createAnnouncement, publishAnnouncement } from "@/services/announcements";
+import { createAnnouncement, deleteAnnouncement, publishAnnouncement, updateAnnouncement } from "@/services/announcements";
 import type { AnnouncementSeverity } from "@/db/schema";
 import {
   addBannedWord,
@@ -495,6 +495,52 @@ export async function publishAnnouncementAction(
     await publishAnnouncement({ ...user }, text(formData, "announcementId"), meta);
     revalidatePath("/admin/announcements");
     return { success: "Duyuru yayınlandı." };
+  });
+}
+
+
+export async function updateAnnouncementAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    // The service decides who may: the admins and the main editor (D-414)
+    const { user } = await requireRole("admin");
+    const meta = await requestMetadata();
+
+    await updateAnnouncement(
+      { ...user },
+      text(formData, "announcementId"),
+      {
+        title: text(formData, "title"),
+        bodyMarkdown: text(formData, "bodyMarkdown"),
+        audience: text(formData, "audience") as "writers" | "editors" | "all_staff",
+        severity: (text(formData, "severity") || "info") as "info" | "important" | "critical",
+        requiresAcknowledgement: checkbox(formData, "requiresAcknowledgement"),
+        pinned: checkbox(formData, "pinned"),
+      },
+      meta,
+    );
+
+    revalidatePath("/admin/announcements");
+    return { success: "Duyuru güncellendi." };
+  });
+}
+
+export async function deleteAnnouncementAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAction(async () => {
+    await assertCsrfFromForm(formData);
+    const { user } = await requireRole("admin");
+    const meta = await requestMetadata();
+
+    await deleteAnnouncement({ ...user }, text(formData, "announcementId"), meta);
+
+    revalidatePath("/admin/announcements");
+    return { success: "Duyuru silindi." };
   });
 }
 
